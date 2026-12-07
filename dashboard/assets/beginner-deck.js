@@ -110,7 +110,13 @@ if (typeof window !== "undefined") { window.BeginnerDeck = BeginnerDeck; }
     var gate = document.getElementById("gate-modal");
     if (!gate || gate.hidden) {
       window.BeginnerDeck.goToStep(1);
-      if (window.SMBeginnerDeckModal) { window.SMBeginnerDeckModal.open(); }
+      if (window.SMBeginnerDeckModal) {
+        window.SMBeginnerDeckModal.open();
+        // Shown by itself once is the first visit. Marking only on the last card's
+        // "Got it" reopened it on every reload for anyone who closed it with the X,
+        // Escape or a click outside. It stays reachable from "New here? Start here".
+        window.BeginnerDeck._markDismissed();
+      }
     }
     // If the gate modal exists and is currently visible, do nothing here --
     // the MutationObserver below (real-DOM only, not exercised by the node
