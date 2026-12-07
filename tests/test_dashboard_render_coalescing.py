@@ -27,9 +27,8 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from dashboard.build import _build_leaderboard_rows, _render
+from dashboard.build import BOARD_SCRIPTS, _build_leaderboard_rows, _render
 from dashboard.figures import _build_scan_history_data
-from src.cohorts import Cohort
 
 from tests.test_dashboard_js import (
     _horizon_ctx, _grouped_rows_for, _make_mock_plotly_json, _TEMPLATE,
@@ -40,7 +39,7 @@ _ASSETS_DIR = Path(__file__).parent.parent / "dashboard" / "assets"
 # Assets the template references unconditionally (no `auth` context passed
 # below, so the {% if auth %} block -- and auth.js/supabase.min.js -- never
 # render; nothing needs them).
-_REQUIRED_ASSETS = ["rescore.js", "theme.js", "scan-history.js"]
+_REQUIRED_ASSETS = ["rescore.js", "theme.js", "scan-history.js", *BOARD_SCRIPTS]
 
 
 def _render_leaderboard_html(tmp_path):

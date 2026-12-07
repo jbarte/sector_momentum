@@ -10,6 +10,7 @@ read different sources, the dashboard goes back to advertising returns from
 trades the reader cannot make, which is the defect this closes.
 """
 import json
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -214,12 +215,13 @@ def test_a_buyable_theme_still_lists_its_ucits_row():
 
 
 def test_built_page_carries_the_unbuyable_list():
-    """End-to-end: whatever the lag did to the row set, the page ships the flag."""
+    """End-to-end: the built page marks the unbuyable row for the badge pass."""
     built = _PROJECT_ROOT / "docs/index.html"
     if not built.exists():
         pytest.skip("docs/ not built in this environment")
     html = built.read_text()
-    assert 'var UNBUYABLE = ["Shipping"];' in html
+    row = re.search(r'<tr class="leaderboard-row"[^>]*data-sector="Shipping"[^>]*>', html)
+    assert row and 'data-unbuyable="1"' in row.group(0)
 
 
 # ---------------------------------------------------------------------------

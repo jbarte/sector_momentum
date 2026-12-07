@@ -42,7 +42,6 @@ logging.basicConfig(
 )
 logger = logging.getLogger("scan")
 
-from src.data.prices import fetch_prices
 from src.backup import backup_to_storage, prune_storage_backups
 from src.cohorts import THEME_REGION
 from src.pipeline import SIGNAL_COLUMNS, build_theme_signals_rows
@@ -85,7 +84,7 @@ def _parse_args() -> argparse.Namespace:
 
 
 def _load_config(path: str) -> dict:
-    with open(path, "r") as fh:
+    with open(path) as fh:
         return yaml.safe_load(fh)
 
 
@@ -165,7 +164,7 @@ def _print_summary(scan_date: str, scored_df_for_db: pd.DataFrame) -> None:
 
     emerging = scored_df_for_db[scored_df_for_db.get("emerging_flag", False) == True] if "emerging_flag" in scored_df_for_db.columns else pd.DataFrame()
     if not emerging.empty:
-        print(f"\n  Emerging sectors (improving rank & composite vs prior scan):")
+        print("\n  Emerging sectors (improving rank & composite vs prior scan):")
         for _, row in emerging.iterrows():
             print(f"    🌱  {row['gics_sector']} ({row['region']})")
     else:
@@ -569,7 +568,7 @@ def run(args: argparse.Namespace) -> int:
             # 12. Persist scan
             logger.info("Saving scan to DB …")
             run_at = datetime.now(timezone.utc)
-            scan_id = _persist_scan(
+            _persist_scan(
                 conn, run_at, long_signals_df, scored_with_deltas,
                 sentiment_signals_df, _finbert_health, t0=_t0,
                 price_stats=_price_stats, prices_total=len(unique_tickers),

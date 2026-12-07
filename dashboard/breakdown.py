@@ -81,7 +81,7 @@ def _build_instruments_html(
         ter     = etf.get("ter", "")
         isin    = etf.get("isin", "")
         url     = etf.get("url", "")
-        if url and not (url.startswith("https://") or url.startswith("http://")):
+        if url and not url.startswith(("https://", "http://")):
             url = ""  # Drop URLs without valid scheme
         match   = str(etf.get("match", "")).strip().lower()    # exact | close | partial
         link    = (
@@ -247,7 +247,7 @@ def _build_breakdown_html(
             val = _format_raw_value(n, sig["raw_value"])
             info_parts.append(f"{_html.escape(lbl)}: {_html.escape(val)}")
     info_html = (
-        f'<div class="sig-info"><span class="info-lbl">Not scored:</span> '
+        '<div class="sig-info"><span class="info-lbl">Not scored:</span> '
         + " &middot; ".join(info_parts)
         + "</div>"
     ) if info_parts else ""

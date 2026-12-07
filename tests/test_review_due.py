@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from tests.page_source import index_source
 
 _PROJECT_ROOT = Path(__file__).parent.parent
 _RESCORE_JS = _PROJECT_ROOT / "dashboard" / "assets" / "rescore.js"
@@ -164,7 +165,7 @@ def test_current_review_status_guards_against_missing_rescore():
     throw here (a stale cache, a blocked script, a network hiccup) aborts
     badge rendering, band boundaries and the Done-button binding — not just
     the review panel."""
-    html = _INDEX.read_text()
+    html = index_source()
     start = html.index("function currentReviewStatus()")
     body = html[start:html.index("\n}", start)]
     # Must guard BEFORE the actual call, not merely mention window.Rescore

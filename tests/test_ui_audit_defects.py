@@ -17,6 +17,7 @@ sys.path.insert(0, str(_ROOT))
 from dashboard.figures import (  # noqa: E402
     _base_layout, _build_drilldown_data, _build_history_figure, _build_movers_figure,
 )
+from tests.page_source import index_source  # noqa: E402
 
 _CSS = _ROOT / "dashboard" / "templates" / "css"
 _TPL = _ROOT / "dashboard" / "templates"
@@ -163,7 +164,7 @@ def test_charts_grow_their_margin_for_long_labels_and_axis_titles():
 # --- scripts ------------------------------------------------------------------
 
 def test_the_drilldown_menu_shows_the_theme_not_its_internal_key():
-    page = (_TPL / "index.html.j2").read_text()
+    page = index_source()
     assert page.count("function _themeOf(key)") == 1
     assert "opt.textContent = _themeOf(k);" in page
     assert "'No data for ' + _themeOf(key)" in page

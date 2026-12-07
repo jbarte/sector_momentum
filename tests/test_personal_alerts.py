@@ -160,7 +160,6 @@ class TestFormatting:
 
 import datetime as dt
 
-from src.personal_alerts import build_personal_alerts, format_personal_body
 
 
 def _stop(name="Uranium & Nuclear", drawdown=-0.143):

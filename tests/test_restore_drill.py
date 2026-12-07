@@ -27,7 +27,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 import scripts.restore_drill as drill
 from scripts.restore_drill import assert_disposable_target
 from src.backup import (
-    _ARCHIVE_MEMBERS,
     _COLUMNS,
     _REQUIRED_TABLES,
     verify_backup_archive,

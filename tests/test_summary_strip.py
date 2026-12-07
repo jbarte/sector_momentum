@@ -190,7 +190,6 @@ def test_mobile_does_not_hide_the_track_record_cell():
 # ---------------------------------------------------------------------------
 
 import json as _json
-import shutil as _shutil
 import subprocess as _subprocess
 
 import pytest as _pytest

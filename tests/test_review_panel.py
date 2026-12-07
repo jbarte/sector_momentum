@@ -4,9 +4,10 @@ Replaces the inline "Next review:" chip, whose own CSS comment concedes it was
 "deliberately as quiet as .horizon-note". It was quiet enough to be missed
 entirely for weeks, which is the failure this panel exists to fix.
 """
-import json
 import re
 from pathlib import Path
+
+from tests.page_source import index_source
 
 _ROOT = Path(__file__).parent.parent
 _TPL = _ROOT / "dashboard/templates/index.html.j2"
@@ -15,14 +16,14 @@ _PANEL = _ROOT / "dashboard/templates/_review_panel.html.j2"
 
 def test_panel_template_exists_and_is_included():
     assert _PANEL.exists(), "the review panel template was not created"
-    assert '{% include "_review_panel.html.j2" %}' in _TPL.read_text(), (
+    assert '{% include "_review_panel.html.j2" %}' in index_source(), (
         "the panel exists but is never included, so it renders nowhere"
     )
 
 
 def test_inline_chip_is_removed_not_left_alongside():
     """Two carriers for one fact is how the reader learns to ignore both."""
-    text = _TPL.read_text()
+    text = index_source()
     assert 'id="review-status"' not in text, (
         "the old inline chip is still present -- it must be replaced by the "
         "panel, not left competing with it"
@@ -37,7 +38,7 @@ def test_panel_states_the_consequence_not_only_the_date():
     that's where the real "no action" string lives and where this must be
     pinned to actually catch a regression.
     """
-    js = _TPL.read_text()
+    js = index_source()
     assert "No action until then." in js, (
         "the panel never states 'no action until then' -- naming a date alone "
         "is what already failed"
@@ -45,7 +46,7 @@ def test_panel_states_the_consequence_not_only_the_date():
 
 
 def test_panel_has_all_four_states():
-    js = _TPL.read_text()
+    js = index_source()
     for marker in ("rp-headline", "rp-actions", "rp-count"):
         assert marker in js, f"panel is missing its {marker} region"
     assert "renderReviewPanel" in js, "no render function for the panel"
@@ -53,7 +54,7 @@ def test_panel_has_all_four_states():
 
 def test_panel_explains_an_unbuyable_blocked_slot():
     """Otherwise the panel instructs a buy the reader cannot execute."""
-    js = _TPL.read_text()
+    js = index_source()
     assert "blocked" in js and "Slot stays empty" in js, (
         "the panel does not handle selectBook's `blocked` list, so an "
         "unbuyable candidate would either be named as a buy or vanish silently"
@@ -62,7 +63,7 @@ def test_panel_explains_an_unbuyable_blocked_slot():
 
 def test_panel_names_the_no_changes_state_explicitly():
     """A common state; an unexplained empty panel reads as a bug."""
-    assert "No changes — your book already matches." in _TPL.read_text() + _PANEL.read_text()
+    assert "No changes — your book already matches." in index_source() + _PANEL.read_text()
 
 
 def test_panel_handles_an_exhausted_review_calendar():
@@ -70,7 +71,7 @@ def test_panel_handles_an_exhausted_review_calendar():
     this should not fire in production, but without the guard a long-unbuilt
     page renders "Next review · " with an empty date -- which reads as broken
     rather than stale. Flagged in the spec's Risks section."""
-    assert "Review calendar is out of date" in _TPL.read_text(), (
+    assert "Review calendar is out of date" in index_source(), (
         "no guard for an exhausted review calendar"
     )
 
@@ -83,7 +84,7 @@ def test_name_of_falls_back_to_theme_id():
     where a book (and therefore Sell/Buy actions) exists at all). Its own
     fallback was to display the raw internal key string instead of the theme
     name. Both this and the surplus lookup now share one helper."""
-    js = _TPL.read_text()
+    js = index_source()
     assert "_leaderboardRowForKey(key)" in js, (
         "nameOf() does not call the shared row-lookup helper -- it is still "
         "a raw data-theme-key-only querySelector, so a signed-in reader's "
@@ -108,7 +109,7 @@ def test_book_count_is_drawn_as_dots_beside_the_text_not_instead_of_it():
     # does not pull them apart
     assert re.search(r'class="rp-book">\s*<span class="rp-dots".*?</span>\s*<span class="rp-count"',
                      panel, re.S)
-    js = _TPL.read_text()
+    js = index_source()
     assert "bookDots" in js, "renderReviewPanel never draws the dots"
 
 

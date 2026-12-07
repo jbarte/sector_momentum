@@ -18,7 +18,7 @@ from dashboard.figures import (
     _build_rrg_figure, _build_sentiment_scatter_figure, _build_movers_figure,
     _build_history_figure, _build_drilldown_data, _build_backtest_figures,
 )
-from dashboard.correlation import _build_heatmap_figure, _order_labels
+from dashboard.correlation import _build_heatmap_figure
 
 _INIT = _PROJECT_ROOT / "dashboard" / "templates" / "_theme_init.html.j2"
 

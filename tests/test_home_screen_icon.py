@@ -60,7 +60,7 @@ def _png_pixels(path: Path) -> tuple[bytes, bytes]:
 
 def test_committed_icons_are_what_the_generator_draws(tmp_path):
     make_home_icons.write_all(tmp_path)
-    stale = f"{{}} is stale: re-run `python3 scripts/make_home_icons.py` and commit"
+    stale = "{} is stale: re-run `python3 scripts/make_home_icons.py` and commit"
     assert (ICONS / "favicon.svg").read_bytes() == (tmp_path / "favicon.svg").read_bytes(), \
         stale.format("favicon.svg")
     for name in make_home_icons.PNG_SIZES:

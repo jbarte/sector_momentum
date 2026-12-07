@@ -1,5 +1,4 @@
 # tests/test_storage_backup.py
-import types
 import pytest
 from src import storage_backup
 

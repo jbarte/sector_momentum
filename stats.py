@@ -12,7 +12,6 @@ Usage:
 
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path
 
@@ -70,7 +69,7 @@ def _cadence_stats(conn) -> None:
         print("  Not enough scans to compute cadence.")
         return
 
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     def _parse(ts):
         if hasattr(ts, "timetuple"):
@@ -95,7 +94,7 @@ def _cadence_stats(conn) -> None:
     print(f"  Min gap       : {min_gap:.1f} h")
     print(f"  Max gap       : {max_gap:.1f} h")
     if large_gaps:
-        print(f"\n  Gaps > 60 h (possible missed runs):")
+        print("\n  Gaps > 60 h (possible missed runs):")
         for a, b, g in large_gaps:
             print(f"    {a}  →  {b}  ({g:.0f} h)")
     else:

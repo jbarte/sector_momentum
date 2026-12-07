@@ -371,9 +371,9 @@
     return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
   }
 
-  // "31 Aug" in the reader's language. Intl carries the month names, so this
-  // needs no new i18n keys -- and a badge that names a date is readable cold,
-  // which the .muted styling it supplements is not.
+  // "31 Aug" in the reader's language; Intl carries the month names. A badge
+  // that names a date is readable cold, which the .muted styling it
+  // supplements is not.
   function shortDate(iso, lang) {
     if (!iso) { return ""; }
     var parts = String(iso).split("-");

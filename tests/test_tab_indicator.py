@@ -14,10 +14,12 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from tests.page_source import index_source
 
 _ROOT = Path(__file__).parent.parent
 _RESCORE_JS = _ROOT / "dashboard" / "assets" / "rescore.js"
 _TPL = _ROOT / "dashboard" / "templates"
+_ASSETS = _ROOT / "dashboard" / "assets"
 
 _needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not available")
 
@@ -90,7 +92,7 @@ def test_one_pixel_of_rounding_is_not_overflow():
 # ---------------------------------------------------------------------------
 
 def test_the_indicator_is_the_last_child_of_the_tab_bar_and_hidden_from_readers():
-    html = (_TPL / "index.html.j2").read_text()
+    html = index_source()
     bar = re.search(r'<div class="tabs" role="tablist">(.*?)\n</div>', html, re.S).group(1)
     assert re.search(r'<span class="tab-indicator" aria-hidden="true"></span>\s*$', bar)
     assert bar.count("tab-indicator") == 1
@@ -115,7 +117,7 @@ def test_edge_fades_cover_each_overflow_state_with_the_webkit_prefix():
 
 
 def test_the_indicator_is_re_placed_on_every_event_that_moves_it():
-    js = (_TPL / "_tabs.js.j2").read_text()
+    js = (_ASSETS / "tabs.js").read_text()
     assert "Rescore.indicatorBox" in js and "Rescore.overflowState" in js
     switch = re.search(r"function switchTab\(.*?\n\}", js, re.S).group(0)
     assert "placeIndicator(true)" in switch
@@ -129,7 +131,7 @@ def test_only_a_tab_switch_glides_every_other_re_measure_jumps():
     """The indicator glides when the reader picks a tab. Page load, a resize and
     the web font landing all re-measure a layout that changed under it, so it
     jumps to the new box instead of sliding across."""
-    js = (_TPL / "_tabs.js.j2").read_text()
+    js = (_ASSETS / "tabs.js").read_text()
     place = re.search(r"function placeIndicator\(glide\)\s*\{(.*?)\n\}", js, re.S).group(1)
     assert "SMMotion.glideTo(ind, box)" in place
     assert re.search(r"if \(!glide\)\s*\{?\s*ind\.dataset\.placed\s*=\s*''", place)
@@ -141,6 +143,6 @@ def test_only_a_tab_switch_glides_every_other_re_measure_jumps():
 
 
 def test_the_indicator_still_places_when_motion_js_did_not_load():
-    js = (_TPL / "_tabs.js.j2").read_text()
+    js = (_ASSETS / "tabs.js").read_text()
     place = re.search(r"function placeIndicator\(glide\)\s*\{(.*?)\n\}", js, re.S).group(1)
     assert "window.SMMotion" in place and "translateX(" in place

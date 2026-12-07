@@ -1,7 +1,6 @@
 """Tests for per-region cohort scoring."""
 import numpy as np
 import pandas as pd
-import pytest
 
 from src.scoring import score_all, zscore_cross_section
 

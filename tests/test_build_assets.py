@@ -60,8 +60,9 @@ def _copied_assets() -> set[str]:
     The fonts are the one folder copied by glob (`_copy_fonts(docs_assets)`,
     every *.woff2 in dashboard/assets/fonts/), so they count as copied when
     that call is present and the file exists in source."""
+    from dashboard.build import AUTH_SCRIPTS, PUBLIC_SCRIPTS
     text = _BUILD_PY.read_text()
-    copied = set(re.findall(r'docs_assets\s*/\s*"([^"]+)"', text))
+    copied = set(PUBLIC_SCRIPTS) | set(AUTH_SCRIPTS)
     if re.search(r"^\s*_copy_fonts\(docs_assets\)", text, re.M):
         fonts = _PROJECT_ROOT / "dashboard" / "assets" / "fonts"
         copied |= {f"fonts/{p.name}" for p in fonts.glob("*.woff2")}
@@ -252,3 +253,13 @@ def test_asset_version_skips_files_that_do_not_exist(tmp_path):
     assets = tmp_path / "assets"
     assets.mkdir()
     assert _asset_versions(assets, ["missing.js"]) == {}
+
+
+def test_the_index_page_loads_the_board_scripts_in_build_order():
+    """BOARD_SCRIPTS is the one list of the board's files: build.py copies it
+    and the page must load exactly it, in its order, since each file's
+    top-level code may use only what the files before it define."""
+    from dashboard.build import BOARD_SCRIPTS
+    page = (_TPL_DIR / "index.html.j2").read_text()
+    loaded = [n for n in re.findall(r"asset_url\('([^']+)'\)", page) if n in BOARD_SCRIPTS]
+    assert loaded == list(BOARD_SCRIPTS)

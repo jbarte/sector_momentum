@@ -1,7 +1,6 @@
 """Unit tests for the scoring module."""
 import numpy as np
 import pandas as pd
-import pytest
 
 from src.scoring import zscore_cross_section, rank_sectors, score_all
 

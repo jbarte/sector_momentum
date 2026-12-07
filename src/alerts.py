@@ -122,7 +122,7 @@ def format_alert_body(events: list[dict]) -> str:
 
 def post_ntfy(topic: str, title: str, body: str) -> None:
     """POST a notification to ntfy.sh using the JSON API."""
-    url = f"https://ntfy.sh/"
+    url = "https://ntfy.sh/"
     payload = json.dumps({
         "topic": topic,
         "title": title,

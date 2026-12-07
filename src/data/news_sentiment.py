@@ -124,7 +124,7 @@ def zscore_polarity(scores: dict[str, dict]) -> dict[str, float]:
     std = (sum((x - mean) ** 2 for x in arr) / (len(arr) - 1)) ** 0.5
 
     if std == 0.0:
-        return {s: 0.0 for s in raw}
+        return dict.fromkeys(raw, 0.0)
 
     return {
         s: (v - mean) / std if not math.isnan(v) else float("nan")

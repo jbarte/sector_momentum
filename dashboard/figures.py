@@ -438,7 +438,7 @@ def _build_drilldown_data(history_df) -> tuple[dict, list[str]]:
                 yaxis="y2" if on_rank else "y",
                 line=dict(color=_SCORE_SIGNAL_COLORS.get(signal, "#8F8568"),
                           dash="dot" if on_rank else "solid"),
-                hovertemplate=(f"<b>Rank</b><br>Date: %{{x}}<br>Rank: %{{y:.0f}}<extra></extra>"
+                hovertemplate=("<b>Rank</b><br>Date: %{x}<br>Rank: %{y:.0f}<extra></extra>"
                                if on_rank else
                                f"<b>{signal}</b><br>Date: %{{x}}<br>Value: %{{y:.3f}}<extra></extra>"),
             ))
@@ -465,7 +465,6 @@ def _build_drilldown_data(history_df) -> tuple[dict, list[str]]:
 
 def _build_movers_figure(history_df) -> str:
     """Bar chart of delta_rank for the most recent scan, sorted."""
-    import pandas as pd
 
     if history_df.empty or len(history_df["scan_id"].unique()) < 2:
         fig = go.Figure()

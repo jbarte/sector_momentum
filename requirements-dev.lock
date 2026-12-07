@@ -30,8 +30,6 @@ filelock==3.31.0
     # via
     #   huggingface-hub
     #   torch
-fredapi==0.5.2
-    # via -r requirements.txt
 fsspec==2026.6.0
     # via
     #   huggingface-hub
@@ -134,7 +132,6 @@ packaging==26.2
 pandas==3.0.3
     # via
     #   -r requirements.txt
-    #   fredapi
     #   yfinance
 peewee==4.2.6
     # via yfinance

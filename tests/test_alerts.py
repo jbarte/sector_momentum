@@ -4,7 +4,6 @@ from __future__ import annotations
 from unittest.mock import patch, MagicMock
 
 import pandas as pd
-import pytest
 
 from src.alerts import detect_badge_events, format_alert_body, send_alerts
 from src.horizons import default_horizon

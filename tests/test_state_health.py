@@ -2,7 +2,6 @@
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
-import pytest
 
 
 HEALTH_COLUMNS = [
@@ -63,7 +62,7 @@ def test_init_db_creates_indexes_on_scan_scoped_tables():
             str(call) for call in cur.execute.call_args_list
         )
         for table in ("signals", "scores", "sentiment_signals"):
-            assert f"CREATE INDEX IF NOT EXISTS" in executed_sql, (
+            assert "CREATE INDEX IF NOT EXISTS" in executed_sql, (
                 "init_db never issues a CREATE INDEX IF NOT EXISTS statement"
             )
             assert f"ON {table} (scan_id, region)" in executed_sql, (
@@ -289,7 +288,6 @@ def test_get_latest_health_returns_none_when_no_scans():
 def test_get_latest_health_converts_nan_to_none():
     """Old scans with NaN health columns should return None values."""
     from src.state import get_latest_health
-    import math
 
     conn = MagicMock()
     with patch("src.state._read_sql") as mock_read:

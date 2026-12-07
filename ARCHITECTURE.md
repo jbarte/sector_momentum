@@ -53,7 +53,6 @@ across cohorts, so anything that pools two cohorts into one ranking is a bug.
 |---|---|---|
 | Daily price/volume | **yfinance**, with **Tiingo** as a fallback | `src/data/prices.py`; parquet cache per ticker, aggressive freshness rules. Tiingo is asked per ticker only after yfinance returned nothing for it, only when `TIINGO_API_KEY` is set, and only by the scan (`fetch_prices(..., fallback=True)`) |
 | News sentiment | **GDELT** headlines + **ProsusAI/finbert** | `src/data/news_sentiment.py`; per-theme keyword queries, signed polarity z-scored across themes. **Info-only** |
-| Macro context (unused) | FRED (stub, unwired) | `src/data/macro.py`; `fetch_fred()` is an unfinished Phase-1 stub that always returns `{}` and is never called from `scan.py` or anywhere else. The dashboard chips that once rendered FRED data (`dashboard/macro.py`) were deleted along with the SPY/VIX header chips; only `tests/test_macro.py` still imports this module. |
 
 **Price fallback.** stooq was the first second source and was retired on
 2026-08-09: its CSV endpoint now requires solving a JavaScript proof-of-work
@@ -216,7 +215,7 @@ dashboard would describe a strategy the backtest never ran:
 - `dashboard/rows.py` — derives the server-rendered band state
 - `dashboard/assets/rescore.js` — re-derives it client-side on switch
 
-Client-side, `applyHorizonBadges()` in `index.html.j2` is the **single writer**
+Client-side, `applyHorizonBadges()` in `dashboard/assets/board-band.js` is the **single writer**
 of every leaderboard badge; `Rescore.setupForRank` / `badgeForRank` /
 `inBuyBand` are the shared rules it and every rebuild path call. Four separate
 copies of `rank <= 3` for the highlighted rank badge had already drifted out of

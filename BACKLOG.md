@@ -678,6 +678,20 @@ dashboard's drill-down tab covers most of the need.
 
 # Done
 
+- **The board's JavaScript lives in asset files (2026-12-07,
+  `refactor/board-scripts`).** The ~1,700-line inline `<script>` in
+  `index.html.j2` moved to seven files in `dashboard/assets/` (`tabs.js` and
+  `board-state/cards/band/horizon/charts/table.js`), cache-busted like every
+  other asset. The template keeps only a small inline block of build-time data.
+  `build.py` copies scripts from two lists (`PUBLIC_SCRIPTS`, `AUTH_SCRIPTS`)
+  instead of 40 lines of one-off copies, and `BOARD_SCRIPTS` is the one list of
+  the board files and their load order (a test pins the template to it).
+  Source-shape tests read the page through `tests/page_source.py`. Also removed:
+  the dead `src/data/macro.py` FRED stub with its `fredapi` dependency, stale
+  comments about the retired translation system and gate, a stale
+  `test_unbuyable` check left by the gate removal, dead `scan.fetch_prices`
+  test patches, and unused imports and variables. No behaviour change.
+
 - **The content gate is removed (2026-12-07, `feat/remove-content-gate`).** At
   Jonas's request, signed-out visitors now get what signed-in readers get: the
   latest scan (it was at least 7 days old) with Enter/Exit badges, charts,

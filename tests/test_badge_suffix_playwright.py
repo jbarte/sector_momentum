@@ -26,16 +26,15 @@ from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from dashboard.build import _build_leaderboard_rows, _render
+from dashboard.build import BOARD_SCRIPTS, _build_leaderboard_rows, _render
 from dashboard.figures import _build_scan_history_data
-from src.cohorts import Cohort
 from src.horizons import (horizons as _horizons, default_horizon as _default_horizon,
                            round_trip_bps as _round_trip_bps, review_dates as _review_dates)
 
 from tests.test_dashboard_js import _grouped_rows_for, _make_mock_plotly_json, _TEMPLATE
 
 _ASSETS_DIR = Path(__file__).parent.parent / "dashboard" / "assets"
-_REQUIRED_ASSETS = ["rescore.js", "motion.js", "theme.js", "scan-history.js"]
+_REQUIRED_ASSETS = ["rescore.js", "motion.js", "theme.js", "scan-history.js", *BOARD_SCRIPTS]
 
 
 def _horizon_ctx_far_future(dumps=json.dumps):
@@ -270,8 +269,8 @@ def test_book_state_carries_the_held_themes_from_applyHorizonBadges():
     """The browser tests above set book.held by hand; the only place it is
     really computed is applyHorizonBadges(). Pin that it is attached to the
     SAME object the panel reads, not a second global that can fall out of step."""
-    from tests.test_dashboard_js import _TEMPLATE
-    src = _TEMPLATE.read_text()
+    from tests.page_source import index_source
+    src = index_source()
     assert "_bookState.held = _heldKeys" in src
     assert "SM_BOOK_HELD" not in src
 
