@@ -442,7 +442,7 @@
    (381, 423, 381, 444px) and the buttons moved under the pointer. */
 .beginner-deck-cards { display: grid; margin-bottom: 8px; }
 .beginner-deck-card { grid-area: 1 / 1; }
-.beginner-deck-card[hidden] { display: block; visibility: hidden; }
+.beginner-deck-card[hidden] { display: block !important; visibility: hidden; }
 .beginner-deck-nav {
   display: flex;
   justify-content: space-between;
@@ -469,8 +469,10 @@
    `display: block` re-enters the flex layout as a normal flex item (any
    non-none display value is blockified there); `visibility: hidden` then
    keeps it invisible while still reserving its width, which is what keeps
-   Next pinned to the right whether or not Back is showing. */
-#beginner-deck-back[hidden] { display: block; visibility: hidden; }
+   Next pinned to the right whether or not Back is showing.
+   The !important is now needed to beat the global `[hidden]` rule in
+   _foundation.css.j2; without it Back takes no space again. */
+#beginner-deck-back[hidden] { display: block !important; visibility: hidden; }
 .beginner-deck-dots {
   display: flex;
   justify-content: center;

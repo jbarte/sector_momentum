@@ -234,6 +234,11 @@ html, body {
    13.3px Arial). Every button, field and select here is meant to read as the
    page's own type. */
 button, input, select, textarea { font-family: inherit; }
+/* `hidden` means hidden. Any class that sets `display` otherwise beats the browser's
+   own [hidden] rule: .pill-button's inline-flex left "Sign in" on screen for signed-in
+   readers. The walkthrough's two deliberate exceptions (_chrome.css.j2) answer with
+   their own !important. */
+[hidden] { display: none !important; }
 /* Bold was 700 here and 600 everywhere else. */
 b, strong { font-weight: 600; }
 

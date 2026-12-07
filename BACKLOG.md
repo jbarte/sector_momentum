@@ -717,6 +717,19 @@ dashboard's drill-down tab covers most of the need.
 
 # Done
 
+- **"Sign in" stayed on screen when signed in, and the walkthrough reopened on every
+  reload (2026-12-07, `fix/hidden-signin-and-first-visit`).** Reported by Jonas.
+  **Sign in:** `auth.js` sets `hidden` on the button, but the `display: inline-flex`
+  given to `.pill-button` in the button and type system beat the browser's own
+  `[hidden]` rule, so it never left. One global `[hidden] { display: none !important }`
+  ends this class of bug (the stylesheets already carried about ten per-element
+  patches for it); the walkthrough's two deliberate exceptions are `!important` back,
+  and a test fails if a new exception forgets that. **Walkthrough:** it was only
+  remembered when "Got it" on the last card was clicked, so closing it with the X,
+  Escape or a click outside brought it back every time. It is now remembered as soon
+  as it shows itself (not while the sign-in gate covers the page), and stays
+  reachable from "New here? Start here". This reverses an earlier deliberate choice
+  that closing early should not count.
 - **The opened row redesigned (2026-11-16, `feat/opened-row`).** Part 4b of the
   phone/opened-row design decided with Jonas (spec
   `notes/specs/2026-11-16-phone-first-screen-and-opened-row-design.md`). It was a flat

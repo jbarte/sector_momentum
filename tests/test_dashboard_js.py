@@ -4132,6 +4132,10 @@ def _run_beginner_deck_dismiss_js(final_step):
     // inside that handler in beginner-deck.js) actually gets attached.
     (domListeners["DOMContentLoaded"] || []).forEach(function (fn) {{ fn(); }});
 
+    // Loading the script has already auto-shown the deck, which counts as seen.
+    // Clear that so this isolates what the click itself writes.
+    delete storage.deck_dismissed;
+
     BeginnerDeck.goToStep({final_step});
     nextBtn.click();
 
@@ -4152,9 +4156,12 @@ def test_next_click_on_last_step_marks_deck_dismissed():
 
 @_needs_node
 def test_next_click_on_a_non_last_step_does_not_mark_deck_dismissed():
-    """Clicking through Cards 1-3 (or presumably dismissing via Escape/
-    backdrop, which never touches #beginner-deck-next at all) must never set
-    deck_dismissed -- only reaching and leaving the last card should."""
+    """The Next button writes deck_dismissed only on the last card.
+
+    This once also meant that closing early (Escape, backdrop) left the deck
+    unseen, so it came back. Jonas reversed that on 2026-12-07: it is a
+    first-visit walkthrough, so showing it once is enough -- the mark is now
+    written by maybeAutoShow() (tests/test_hidden_and_first_visit.py)."""
     result = _run_beginner_deck_dismiss_js(final_step=1)
     assert result["deckDismissed"] is None
 
