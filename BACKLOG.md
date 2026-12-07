@@ -193,6 +193,14 @@ card (#7, 2026-10-10), built on the config block
 and parity fixture this repo publishes (see Done, 2026-09-19) and the 20-scan
 `v_recent_scores` window (Done, 2026-09-28). What is left:
 
+- **The web no longer gates anything (2026-12-07).** Signed-out visitors see the
+  latest board with plain-band badges; only account features need sign-in. The
+  app shows nothing signed out, so it now differs from the web. Matching it needs
+  a decision first: the app reads scores from Supabase, which denies anonymous
+  reads, so a signed-out board would have to come from `data.json` (or the
+  database rules change). `data.json` is now `schema_version` 3 without `lagged`;
+  the app ignores that key, and its sample and test fixtures still carry it.
+
 - **Install on a physical iPhone — blocked (tried 2026-10-02); developing in
   the simulator instead.** Jonas's own free Personal Team has hit Apple's
   device-registration cap ("maximum number of registered iPhone devices", 8
@@ -272,6 +280,15 @@ Still to do, in this order:
   grouped) and the `xcode-27` runner.
 - **Jonas, not a PR:** switch on GitHub's included-usage alerts at 90% and 100%.
 
+## A new limit for signed-out visitors (to be decided)
+
+Jonas, 2026-12-07: the content gate is gone (see Done), and **another drawback
+for signed-out visitors is to take its place**. Not yet described. Worth knowing
+when it is: the 7-day delay barely hid the picks, since the book only turns at a
+review (measured, *Guest mode as a frozen demo snapshot*, under Parked).
+
+---
+
 ## Dashboard UI/UX audit (2026-11-16): what remains after the defect fixes
 
 A page-by-page audit of the live build (first visit, all seven tabs, Sentiment,
@@ -299,7 +316,7 @@ are Jonas's call**, so ask before building either.
 1. **Rank-history sparkline per row.** A tiny line of each theme's rank over the
    recent scans, so the trend badge is visible at a glance. Looks like no new data is
    needed (the Drill-down figures already carry each theme's rank per scan); verify
-   that for the guest page and the signed-in rebuild before assuming it. Best single
+   that for the built rows and the past-scan view before assuming it. Best single
    upgrade, in the suggester's view.
 2. **A readable composite bar.** Today a box about 34px wide beside a small
    monospace number. Make it a slim wider track with a centre line and a rounded
@@ -363,41 +380,6 @@ hold 5 distinct scans. That is fixed; see Done, 2026-09-28, and spec
 
 The rotation chart's tails had the same raw-window problem; fixed separately
 (see Done, 2026-10-02).
-
-## Sentiment page never upgrades for signed-in readers
-
-Split out 2026-08-22 when the empty-state copy shipped (see Done). The copy
-bullet of that item is done; this is what is left, and it is **declined for
-now** rather than pending — recorded so the reasoning is not rebuilt from
-scratch.
-
-**Corrected in review — the mechanism is not what was first recorded here.**
-`sentiment.html.j2` *does* load `auth.js`: it includes `_footer.html.j2`, which
-pulls in supabase-client, auth, positions and alert-prefs under `{% if auth %}`.
-Sign-in works on this page and it is not byte-identical for every reader. What
-is inert is the *data* refresh: `upgradeLeaderboard()` returns early without a
-`#leaderboard-table tbody`, and nothing else re-fetches `sentiment_signals`.
-So the reader-visible behaviour is unchanged — the board jumps to today, this
-page does not — but the fix is "add a fetch", not "add auth to the page".
-
-`build.py` also caps `sentiment_signals_df` at the lagged scan deliberately
-(reading the true latest scan leaked the current News table to guests while the
-scatter above it stayed capped, so the two surfaces disagreed about "latest").
-Same shape as the parked *Signed-in drill-down gap*.
-
-**Why declined:** the 2026-08-22 validation found polarity is largely topical
-bias rather than news — roughly 70% of the cross-sectional spread is a fixed
-per-theme constant that survives a complete change of news. A surface showing a
-signal that may not survive its own validation does not warrant a gated
-client-side fetch plus a scatter/table re-render, with the RLS care any
-signed-in read needs. The shipped copy fix closes the *confusion* at a fraction
-of the cost by naming the lag and saying signing in will not move it.
-
-**Reopen if** sentiment is ever promoted out of alpha, or if the forward-return
-test the validation still owes comes back positive.
-
-**The desktop-scan-date bullet shipped separately (2026-08-23)** — see Done.
-Only the signed-in fetch remains, above.
 
 ## Composite structure — 4.2 effective signals of 8
 
@@ -687,27 +669,6 @@ actually bite are changing what gets *baked* for guests (the summary strip's
 universe. Both were rejected in the 2026-09-02 discussion as gutting the demo,
 and neither is cheaper now.
 
-## Signed-in drill-down gap after a universe change
-
-**Accepted 2026-07-26 — self-healing, no code change.** For roughly `LAG_DAYS`
-(7) after any universe change, a signed-in user can see leaderboard rows that
-cannot expand.
-
-Why: the baked dashboard renders the newest scan at least 7 days old
-(`dashboard/gating.py`, `LAG_DAYS = 7`), while signed-in users are upgraded
-client-side to the *latest* scan. A sector that exists only in the latest scan
-therefore has no baked `.breakdown-row` panel to attach to, so clicking it does
-nothing (it degrades quietly — no error).
-
-Observed after the 2026-07-18 EU sub-sector split (Banks / Financial Services /
-Insurance / Basic Resources / Chemicals), which the then-current lagged scan
-(132, pre-split) knew nothing about. It resolves on its own once the lagged
-window crosses the change.
-
-Not worth fixing by baking the latest panels — that would leak gated data into
-the public HTML and defeat content gating. The real fix, if it ever becomes
-annoying, is a gated client-side breakdown fetch (its own spec/plan).
-
 ## Streamlit live drill-down
 
 Optional interactive drill-down UI. Carried from early planning; the static
@@ -716,6 +677,22 @@ dashboard's drill-down tab covers most of the need.
 ---
 
 # Done
+
+- **The content gate is removed (2026-12-07, `feat/remove-content-gate`).** At
+  Jonas's request, signed-out visitors now get what signed-in readers get: the
+  latest scan (it was at least 7 days old) with Enter/Exit badges, charts,
+  reports and `data.json`. Gone: the sign-in popup, the guest banner, the lag in
+  `build.py` (`dashboard/gating.py`), and the browser-side rebuild that gave
+  signed-in readers today's table. There is now one way to draw the board, which
+  also gives signed-in readers current breakdown panels, charts and sentiment
+  (those stayed 7 days old before). Account features are unchanged: holdings,
+  stops, alerts, review actions and the book lock. Database access rules are
+  unchanged (anonymous reads still denied; the page is built server-side).
+  Two things to know: the site is now only as fresh as the last deploy, for
+  signed-in readers too (a local `make scan` no longer shows until the next
+  build); and a signed-in reader can see the plain-band badge for a moment before
+  holdings load. Closes the Parked *Sentiment page never upgrades* and
+  *Signed-in drill-down gap* items.
 
 - **"Sign in" stayed on screen when signed in, and the walkthrough reopened on every
   reload (2026-12-07, `fix/hidden-signin-and-first-visit`).** Reported by Jonas.

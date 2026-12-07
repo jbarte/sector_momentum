@@ -132,8 +132,8 @@ def test_index_page_includes_the_deck_partial():
                     round_trip_bps=100,
                     horizons_json="[]", horizon_default_json="{}", cohorts_json="{}",
                     unbuyable_json="{}", theme_tickers_json="{}", chart_dark_json="{}",
-                    has_any_rows=False, badges_gated=False, asset_versions={},
-                    lag_banner_date=None, auth=False)
+                    has_any_rows=False, asset_versions={},
+                    auth=False)
     assert 'id="beginner-deck-modal"' in html
 
 

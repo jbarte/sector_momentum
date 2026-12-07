@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dashboard.rows import _safe_float, _format_raw_value
-from src.universe import is_unbuyable, unbuyable_names  # noqa: F401
+from src.universe import is_unbuyable  # noqa: F401
 
 
 # ---------------------------------------------------------------------------

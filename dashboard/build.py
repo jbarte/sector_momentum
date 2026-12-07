@@ -46,7 +46,7 @@ from dashboard.breakdown import (                   # noqa: E402, F401
     _SIGNAL_DESCRIPTIONS,
     _SIGNAL_META,
 )
-from src.universe import is_unbuyable, unbuyable_names   # noqa: E402
+from src.universe import is_unbuyable   # noqa: E402
 from dashboard.figures import (                      # noqa: E402, F401
     _SCORE_SIGNAL_COLORS,
     _WARM_PALETTE,
@@ -87,7 +87,6 @@ from dashboard.health import (                         # noqa: E402, F401
 from dashboard.correlation import (                    # noqa: E402, F401
     build_correlation_context,
 )
-from dashboard.gating import LAG_DAYS, apply_leaderboard_lag  # noqa: E402
 from dashboard.validation import (                    # noqa: E402, F401
     build_validation_context as _validation_ctx,
 )
@@ -388,9 +387,6 @@ def main() -> None:
         init_db, get_scan_history, get_signals_for_latest_scan, get_rrg_history,
         get_sentiment_signals_for_latest_scan,
         get_latest_health,
-        get_health_for_scan,
-        get_signals_for_scan,
-        get_sentiment_signals_for_scan,
         get_same_asof_streak,
     )
 
@@ -417,54 +413,9 @@ def main() -> None:
 
     logger.info("Loaded %d rows from %d scans", len(history_df), history_df["scan_id"].nunique())
 
-    # ------------------------------------------------------------------
-    # Content gating: compute auth + lag early so EVERY downstream
-    # artefact (SCAN_HISTORY, charts, scan index, reports, theme rows)
-    # is capped at the lagged scan boundary for guests.
-    # ------------------------------------------------------------------
     auth_ctx = _auth_ctx()
     if auth_ctx["auth"] and _ensure_supabase_bundle() is None:
         auth_ctx = {"auth": None, "auth_config_json": ""}
-
-    lag_active = bool(auth_ctx["auth"])
-    # The ▲ Entry / ▼ Exit badge is the actionable layer, so it is a signed-in
-    # feature. Same switch as the lag: when auth is configured, the baked page
-    # IS the guest view. With no auth configured there is nobody to sign in, so
-    # a local build keeps its badges.
-    badges_gated = lag_active
-    lb_history_df, lb_scan_id, lag_banner_date = apply_leaderboard_lag(
-        history_df, lag_active=lag_active
-    )
-    if lag_active and lb_scan_id is not None:
-        logger.info("Content gating active — baked data capped at scan %s (%s)",
-                     lb_scan_id, lag_banner_date)
-        all_scores_df = all_scores_df[all_scores_df["scan_id"] <= lb_scan_id].copy()
-        history_df = history_df[history_df["scan_id"] <= lb_scan_id].copy()
-        # NOT the same fix as the two lines above. Those filter a window that
-        # is guaranteed to still overlap lb_scan_id (n_scans=HISTORY_SCANS, 20, against a lag
-        # of ~7 scans). rrg_df used to be fetched with n_scans=6 — LESS than
-        # the lag — so filtering the newest 6 down to `<= lb_scan_id` discarded
-        # every row every time, not as an edge case but as the steady state:
-        # the RRG tab rendered an empty chart for every guest. Found in code
-        # review, 2026-08-23. It is HISTORY_SCANS wide now, but stays
-        # re-fetched anchored at lb_scan_id so a guest's tails get the full
-        # window ending at their scan, not what is left of the live one.
-        rrg_df = get_rrg_history(conn, n_scans=HISTORY_SCANS, end_scan_id=lb_scan_id)
-        signals_df = get_signals_for_scan(conn, lb_scan_id)
-        # sentiment_signals_df otherwise reads the true latest scan
-        # unconditionally (see get_sentiment_signals_for_latest_scan below) —
-        # that leaked the current scan's News sentiment table to guests while
-        # the Data <-> Sentiment scatter above it stayed capped at lb_scan_id,
-        # so the two surfaces disagreed about what "latest" meant.
-        sentiment_signals_df = get_sentiment_signals_for_scan(conn, lb_scan_id)
-        # Same leak, same fix: health_row was set once, above, from
-        # get_latest_health(conn) — unconditionally, with nothing in this
-        # block re-capping it the way every other per-scan source here is.
-        # A guest's "Data Health — Last scan: ..." line (and, since this was
-        # added in the same branch, "· as of ...") showed the TRUE latest
-        # scan's timing regardless of the 7-day lag. Found in code review,
-        # 2026-08-23.
-        health_row = get_health_for_scan(conn, lb_scan_id)
 
     # Load config. Themes are needed early — the per-scan reports below are
     # generated per-cohort.
@@ -499,9 +450,7 @@ def main() -> None:
     # cohort, so all_scores_df is already exactly what these want.
     logger.info("Building scan index + per-scan reports …")
     scan_index = build_scan_index(all_scores_df)
-    active_scan_id = lb_scan_id if lb_scan_id is not None else (
-        scan_index[0]["scan_id"] if scan_index else None
-    )
+    active_scan_id = int(history_df["scan_id"].max())
     _generate_scan_reports(all_scores_df, out_dir / "reports", cohort_list)
 
     # ------------------------------------------------------------------
@@ -522,18 +471,18 @@ def main() -> None:
     # ------------------------------------------------------------------
 
     # Leaderboard rows + enrichment — one path for every cohort (US, EU,
-    # THEME). lb_history_df already carries all three cohorts because
+    # THEME). history_df already carries all three cohorts because
     # history_df above was fetched with regions=None.
     logger.info("Building leaderboard …")
-    leaderboard_rows, scan_date = _build_leaderboard_rows(lb_history_df)
-    trajectories = _compute_rank_trajectories(lb_history_df)
+    leaderboard_rows, scan_date = _build_leaderboard_rows(history_df)
+    trajectories = _compute_rank_trajectories(history_df)
 
-    latest_scan_id = lb_scan_id
-    latest_scores  = lb_history_df[lb_history_df["scan_id"] == lb_scan_id]
+    latest_scan_id = active_scan_id
+    latest_scores  = history_df[history_df["scan_id"] == latest_scan_id]
     # "Three of seven weekly scans are byte-identical" (2026-08-23 backlog) --
     # surfaced here, not fixed at persistence: how many scans ending at the
     # one actually being displayed share its market date.
-    same_asof_streak = get_same_asof_streak(conn, latest_scan_id) if latest_scan_id is not None else None
+    same_asof_streak = get_same_asof_streak(conn, latest_scan_id)
 
     for row in leaderboard_rows:
         key = f"{row['region']}|{row['sector']}"
@@ -543,9 +492,6 @@ def main() -> None:
         row["trajectory_label"] = traj["label"]
         row["trajectory_state"] = traj["state"]
         row["trajectory_word"]  = TRAJECTORY_WORDS.get(traj["state"], "flat")
-        # Gating has to happen here, not in the template: `setup` also reaches
-        # the reader through data-setup on the row and through data.json's
-        # theme rows, so suppressing only the rendered span would leak it twice.
         # Themes with no route to purchase are scored but never held — they
         # shape the z-scores and stay on the board, but the board must not
         # prompt an entry it knows the reader cannot act on. Same config flag
@@ -557,16 +503,8 @@ def main() -> None:
         row["ticker"] = (
             _themes_cfg.get("themes", {}).get(row["sector"], {}).get("ticker", "")
         )
-        # Always computed, even when gated: _compute_setup also sets
-        # `in_buy_band`, which drives the highlighted rank badge and is NOT a
-        # signed-in feature — top_n is already public in the page's HORIZONS,
-        # and without this the guest build renders every rank badge unhighlighted
-        # while the buy-band cut line is drawn right below the fourth row.
-        # `setup` is still withheld from guests, immediately below.
         _compute_setup(row, _default_horizon, universe_size=len(leaderboard_rows))
-        if badges_gated:
-            row["setup"] = None
-        elif row["unbuyable"] and row["setup"] == "entry":
+        if row["unbuyable"] and row["setup"] == "entry":
             row["setup"] = None
         mask = (
             (latest_scores["region"]      == row["region"]) &
@@ -676,8 +614,7 @@ def main() -> None:
     # `default_horizon()`. If that ever stops being true the modal starts lying,
     # which is why tests/test_alerts_horizon_notice.py pins it.
     # `exit_rank` is intentionally NOT exported here — it depends on the runtime
-    # universe size, which can differ between a guest-baked page and a signed-in
-    # rebuild. Every consumer resolves it fresh via Rescore.exitRank() instead of
+    # universe size on screen. Every consumer resolves it fresh via Rescore.exitRank() instead of
     # reading a static, potentially-stale value baked in at build time.
     #
     # Exception: `exit_rank_today` below IS a static, build-time value, and
@@ -685,7 +622,7 @@ def main() -> None:
     # non-personalized alerts-vs-selection comparison modal in
     # `_footer.html.j2`, which states cadence-level information ("here's
     # roughly how many ranks wide the band your alerts run on is"), not a
-    # live per-reader gating decision — unlike the leaderboard badges, which
+    # live per-reader decision — unlike the leaderboard badges, which
     # must react to the specific reader's live holdings. It's baked at build
     # time against this build's own leaderboard universe (`len(leaderboard_rows)`
     # — the same reference universe the default-horizon _compute_setup call
@@ -750,25 +687,15 @@ def main() -> None:
         "horizons_json": _horizons_json,
         "horizon_default_json": _horizon_default_json,
         "cohorts_json": cohorts_json,
-        # The signed-in rebuild (auth.js) sources rows from v_recent_scores,
-        # which knows nothing about buyability — without this the marker and the
-        # suppressed Enter prompt would both vanish the moment someone signs in.
-        # Sourced from config, NOT from leaderboard_rows: those are lagged and
-        # may be a smaller universe than the signed-in reader sees. See
-        # breakdown.unbuyable_names().
-        "unbuyable_json": _json.dumps(unbuyable_names(_themes_cfg)),
-        # Theme name -> US ETF ticker, for the signed-in rebuild (auth.js),
-        # which sources rows from v_recent_scores and so has no ticker of its
-        # own. Same config-sourced pattern as unbuyable_json above.
+        # Theme name -> US ETF ticker, for the scan-history rebuild
+        # (scan-history.js), whose rows come from SCAN_HISTORY and carry none.
         "theme_tickers_json": _json.dumps({
             name: (cfg or {}).get("ticker", "")
             for name, cfg in (_themes_cfg.get("themes") or {}).items()
         }),
         "chart_dark_json": _json.dumps(build_chart_dark_map()),
         "has_any_rows": bool(leaderboard_rows),
-        "badges_gated": badges_gated,
         "asset_versions": asset_versions,
-        "lag_banner_date": lag_banner_date,
     }
     sectors_ctx.update(_figures_sectors_ctx(shared))
     sectors_ctx.update(_figures_cohort_charts_ctx(shared))
@@ -800,11 +727,6 @@ def main() -> None:
         "trailing_stop_pct": round(trailing_stop_frac() * 100),
         "trailing_stop_frac": trailing_stop_frac(),
         "chart_dark_json": _json.dumps(build_chart_dark_map()),
-        # The empty state states this number out loud. Sourced from the
-        # constant that actually drives the gate rather than written into
-        # the copy — a hardcoded "7" goes quietly wrong the day LAG_DAYS
-        # changes, and the copy is the only place a reader could catch it.
-        "lag_days": LAG_DAYS,
         "horizons_json": _horizons_json,
         "horizon_default_json": _horizon_default_json,
     }
@@ -839,7 +761,6 @@ def main() -> None:
             theme_latest_df=latest_scores,
             scan_id=active_scan_id,
             scan_date=scan_date,
-            lagged=bool(auth_ctx["auth"]) and lb_scan_id is not None,
             generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             config=config_block,
         )

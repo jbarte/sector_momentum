@@ -159,7 +159,7 @@ if (typeof window !== "undefined") { window.SMStopDistance = SMStopDistance; }
       // cell, simply get nothing: no fallback into cells[1], because a bar
       // appearing in the name cell on some rows and the column on others is
       // worse than it being absent. Every current builder emits the cell
-      // (index.html.j2, auth.js, scan-history.js).
+      // (index.html.j2, scan-history.js).
       var cell = tr.querySelector(".stop-cell");
       if (!cell) return;
 
@@ -239,7 +239,7 @@ if (typeof window !== "undefined") { window.SMStopDistance = SMStopDistance; }
   }
 
   /* auth.js sets window.SM_SIGNED_IN then dispatches sm:auth-changed
-   * (auth.js:100-101). There is no "sm:signed-in" event -- subscribing to one
+   * (auth.js's render()). There is no "sm:signed-in" event -- subscribing to one
    * would mean the chips never appear at all. */
   document.addEventListener("sm:auth-changed", load);
 
@@ -247,13 +247,6 @@ if (typeof window !== "undefined") { window.SMStopDistance = SMStopDistance; }
    * so re-read rather than leaving a marker for a position that no longer
    * exists. */
   document.addEventListener("sm:positions-changed", load);
-
-  /* auth.js:154 REPLACES the leaderboard DOM for a signed-in reader
-   * (sm:leaderboard-upgraded) -- every chip appended before that point is
-   * destroyed with the rows it was attached to. Re-decorating here is what
-   * makes the marker survive the upgrade; without it the chips appear and
-   * then silently vanish a moment after sign-in. */
-  document.addEventListener("sm:leaderboard-upgraded", load);
 
   if (window.SM_SIGNED_IN) load();
 })();

@@ -5,34 +5,6 @@
 (function (root) {
   "use strict";
 
-  // Least-squares slope over x = 0..n-1. Returns 0 for n < 2.
-  function olsSlope(values) {
-    var n = values.length;
-    if (n < 2) { return 0.0; }
-    var xMean = (n - 1) / 2.0;
-    var yMean = values.reduce(function (a, b) { return a + b; }, 0) / n;
-    var num = 0, den = 0;
-    for (var i = 0; i < n; i++) {
-      num += (i - xMean) * (values[i] - yMean);
-      den += (i - xMean) * (i - xMean);
-    }
-    return den === 0 ? 0.0 : num / den;
-  }
-
-  var TRAJECTORY_WORDS = {
-    strong_up: "surging", up: "rising", flat: "flat",
-    down: "falling", strong_down: "sliding"
-  };
-
-  // Trajectory thresholds match _compute_rank_trajectories in build.py.
-  // Negative slope = rank improving (climbing toward 1).
-  function trajectoryLabel(slope) {
-    if (slope <= -1.5) { return { label: "↑↑", state: "strong_up",   word: TRAJECTORY_WORDS.strong_up }; }
-    if (slope <= -0.3) { return { label: "↑",  state: "up",          word: TRAJECTORY_WORDS.up }; }
-    if (slope < 0.3)   { return { label: "→",  state: "flat",        word: TRAJECTORY_WORDS.flat }; }
-    if (slope < 1.5)   { return { label: "↓",  state: "down",        word: TRAJECTORY_WORDS.down }; }
-    return { label: "↓↓", state: "strong_down", word: TRAJECTORY_WORDS.strong_down };
-  }
 
   // The ONE place exit_rank is computed in JS. buffer_frac is a FRACTION of
   // the scored universe (see src/horizons.py::Horizon.exit_rank), so the same
@@ -69,7 +41,8 @@
   // Is this rank inside the buy band? Drives the highlighted rank badge.
   //
   // This was a literal `rank <= 3` in FOUR places — the server bake, the
-  // sentiment rescore, the signed-in rebuild and the scan-history rebuild —
+  // sentiment rescore, a since-removed signed-in rebuild and the scan-history
+  // rebuild —
   // none of which knew about the horizon. `medium` holds 4, so three highlighted
   // badges sat above a buy-band cut line drawn after the fourth row, and `long`
   // (top 5) widened the disagreement to two rows. Same band rule as
@@ -113,13 +86,13 @@
   //              "Enter" on a theme the reader actually holds
   //   "unknown"  no session, or the holdings read failed -> the plain band,
   //              which is what the page did before holdings existed and what
-  //              the server bakes on an ungated build. Showing a
+  //              the server bakes. Showing a
   //              possibly-irrelevant Exit beats hiding a real one.
   //
   // Without the "unknown" arm the action-aware rule deletes every Exit badge
   // whenever holdings are unavailable — nothing is held, so nothing can be
-  // exited — including on ungated builds, where it would strip badges the
-  // server had just rendered.
+  // exited — including for signed-out visitors, where it would strip badges
+  // the server had just rendered.
   // `unbuyable` suppresses ONLY the Enter prompt. A theme with no route to
   // purchase can still be marked as held (the reader may own the exposure some
   // other way), and Hold/Exit on a position they say they have is still true
@@ -296,175 +269,6 @@
     return start && end ? "both" : (start ? "start" : (end ? "end" : ""));
   }
 
-  // Mirror dashboard/rows.py's MAX_DUPLICATE_RUN and _TRAJECTORY_SCANS.
-  var MAX_DUPLICATE_RUN = 7;
-  var TRAJECTORY_SCANS = 5;
-
-  // One scan's fingerprint, mirroring rows.py:_scan_fingerprint: every row's
-  // key, rank and composite, rounded to 10 dp, missing values as "nan". Rounds
-  // the way pandas' .round(10) does (scale, round half to even, unscale) so a
-  // value on a tie cannot make two scans equal on one side and not the other.
-  function _round10(v) {
-    var n = _toFinite(v);
-    if (n === null) { return "nan"; }
-    var y = n * 1e10, f = Math.floor(y), d = y - f;
-    var r = d > 0.5 ? f + 1 : (d < 0.5 ? f : (f % 2 === 0 ? f : f + 1));
-    return String(r / 1e10);
-  }
-
-  function _scanFingerprint(rows) {
-    return JSON.stringify(rows.map(function (r) {
-      return [String(r.region), String(r.gics_sector), _round10(r.rank), _round10(r.composite)];
-    }).sort(function (a, b) {
-      return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
-    }));
-  }
-
-  // rows.py:distinct_scan_ids. The cron runs 7 days a week against a 5-day
-  // market, so Saturday, Sunday and Monday scans replay Friday's close; a run
-  // of identical scans counts once, represented by its LAST id.
-  function _distinctScanIds(scanIds, byScan) {
-    var out = [], prevFp = null;
-    scanIds.forEach(function (sid) {
-      var fp = _scanFingerprint(byScan[sid]);
-      if (prevFp !== null && fp === prevFp) { out[out.length - 1] = sid; }
-      else { out.push(sid); }
-      prevFp = fp;
-    });
-    return out;
-  }
-
-  // recentRows: v_recent_scores rows {scan_id, region, gics_sector, composite, rank, ...}.
-  // Returns per-"REGION|Sector" meta for each row of the LATEST scan: formatted
-  // delta, arrow, trajectory, and entry/exit setup, following the server's
-  // rules in dashboard/rows.py (_build_rows_common, _compute_rank_trajectories)
-  // and build.py's universe size. Kept in lockstep by
-  // tests/test_latest_row_meta_parity.py (Node).
-  //
-  // It used to compare against the previous RAW scan and fit the slope over
-  // the last 5 RAW scans, so on Saturday, Sunday and Monday every signed-in
-  // delta read "—" and the Trend was diluted toward flat, while guests saw
-  // the server's distinct-scan values.
-  function latestRowMeta(recentRows, horizon) {
-    var byScan = {}, scanIds = [];
-    (recentRows || []).forEach(function (r) {
-      if (!byScan[r.scan_id]) { byScan[r.scan_id] = []; scanIds.push(r.scan_id); }
-      byScan[r.scan_id].push(r);
-    });
-    if (!scanIds.length) { return {}; }
-    scanIds.sort(function (a, b) { return a - b; });
-
-    var distinct = _distinctScanIds(scanIds, byScan);
-    // The run of replays ENDING at the latest scan, as rows.py counts it: every
-    // scan after the previous distinct one, bar the latest itself. Past the
-    // limit the pipeline looks stuck, and a delta would present stale data as
-    // fresh.
-    var prevId = distinct.length >= 2 ? distinct[distinct.length - 2] : null;
-    if (prevId !== null) {
-      var trailingReplays = scanIds.filter(function (sid) { return sid > prevId; }).length - 1;
-      if (trailingReplays > MAX_DUPLICATE_RUN) { prevId = null; }
-    }
-
-    function ranksOf(sid) {
-      var m = {};
-      byScan[sid].forEach(function (r) { m[r.region + "|" + r.gics_sector] = _toFinite(r.rank); });
-      return m;
-    }
-    var prevRanks = prevId !== null ? ranksOf(prevId) : null;
-    var trajRanks = distinct.slice(-TRAJECTORY_SCANS).map(ranksOf);
-
-    var latestRows = byScan[scanIds[scanIds.length - 1]];
-    // build.py sizes the exit band from the latest scan's rows, not from every
-    // theme seen across the window: one that left the universe mid-window
-    // would otherwise widen the band.
-    var universeSize = latestRows.length;
-    var out = {};
-    latestRows.forEach(function (latest) {
-      var key = latest.region + "|" + latest.gics_sector;
-      var rankNow = _toFinite(latest.rank);
-      var rankPrev = prevRanks ? prevRanks[key] : null;
-      // A theme with no rank now or before gets no delta (rows.py's fillna(0)).
-      var dRank = (rankNow !== null && rankPrev !== null && rankPrev !== undefined)
-        ? rankPrev - rankNow : 0;
-      var deltaStr = (dRank !== 0) ? ((dRank > 0 ? "+" : "") + dRank.toFixed(1)) : "—";
-      var arrow = dRank > 0 ? "▲" : (dRank < 0 ? "▼" : "");
-      var arrowClass = dRank > 0 ? "up" : (dRank < 0 ? "down" : "");
-      var series = [];
-      trajRanks.forEach(function (m) {
-        if (m[key] !== null && m[key] !== undefined) { series.push(m[key]); }
-      });
-      // 3 dp before thresholding, as rows.py does: a raw -0.29999999999999993
-      // is "flat" unrounded and "up" rounded. toFixed rounds the exact binary
-      // value like Python's round(); the two differ only on exact ties, which
-      // are odd sixteenths and never land on a threshold.
-      var traj = trajectoryLabel(parseFloat(olsSlope(series).toFixed(3)));
-      var setup = setupForRank(rankNow, horizon, universeSize);
-      out[key] = {
-        delta_rank: deltaStr, arrow: arrow, arrow_class: arrowClass,
-        trajectory_label: traj.label, trajectory_state: traj.state,
-        trajectory_word: traj.word, setup: setup
-      };
-    });
-    return out;
-  }
-
-  // Facts for the summary strip's "Today's read" cell, mirroring
-  // dashboard/digest.py:todays_read -- kept in lockstep by
-  // tests/test_todays_read_parity.py (Node). The server bakes this cell from
-  // the GATED scan; this recomputes it from the live rows when a signed-in
-  // reader's board is upgraded, so the headline stops naming a leader from a
-  // scan the table no longer shows.
-  //
-  // FACTS, never prose, same contract as digest.py: every word the reader sees
-  // stays in index.html.j2, which renders all three drift sentences and lets
-  // the page toggle between them.
-  //
-  // rows: v_recent_scores rows {gics_sector, rank, change_score} for ONE scan.
-  // Returns {lead_theme, drift: "rising"|"falling"|"flat"} or null.
-  var DRIFT_EPS = 0.05;
-
-  // Python's float() either converts or raises; skipping on a raise is what
-  // makes a missing or malformed value "not counted". Number() never raises
-  // and turns null and "" into 0, which would silently count them as zero --
-  // so the missing cases are rejected before converting.
-  function _toFinite(v) {
-    if (v === null || v === undefined || v === "") { return null; }
-    var n = Number(v);
-    return isFinite(n) ? n : null;
-  }
-
-  function todaysRead(rows) {
-    var ranked = [];
-    (rows || []).forEach(function (r) {
-      var k = _toFinite(r.rank);
-      if (k !== null) { ranked.push({ row: r, rank: k }); }
-    });
-    if (!ranked.length) { return null; }
-    // Array.prototype.sort is stable (ES2019), as is Python's list.sort, so a
-    // tie at rank 1 leads with whichever row was listed first on both sides.
-    ranked.sort(function (a, b) { return a.rank - b.rank; });
-
-    var leadTheme = ranked[0].row.gics_sector;
-    if (!leadTheme) { return null; }
-
-    // max(1, ...) keeps the leader out of its own bottom half; an odd count
-    // puts the middle row in the bottom half. See digest.py.
-    var bottom = ranked.slice(Math.max(1, Math.floor(ranked.length / 2)));
-    var changes = [];
-    bottom.forEach(function (p) {
-      var c = _toFinite(p.row.change_score);
-      if (c !== null) { changes.push(c); }
-    });
-
-    var drift = "flat";
-    if (changes.length) {
-      var mean = changes.reduce(function (a, b) { return a + b; }, 0) / changes.length;
-      if (mean > DRIFT_EPS) { drift = "rising"; }
-      else if (mean < -DRIFT_EPS) { drift = "falling"; }
-    }
-    return { lead_theme: leadTheme, drift: drift };
-  }
-
   /* Composite cell: a centre-origin diverging bar plus the number.
    *
    * The composite is an average of z-scores, so it is signed and centred on
@@ -583,49 +387,11 @@
     }
   }
 
-  // The Trend badge's markup, shared by BOTH JS builders (auth.js's
-  // renderLatestRows and updateRows() below) that used to hand-write it
-  // separately — one of them drifted to `textContent`, silently destroying
-  // the glyph/word span pair. See BACKLOG.md, "Rescore path flattens the
-  // Trend badge to a bare glyph".
-  //
-  // NOT fully consolidated: index.html.j2's Jinja loop (the initial
-  // server-rendered badge every visitor sees before any JS runs) still
-  // hand-writes the identical markup in HTML, independently, and is not
-  // folded into this. dashboard/rows.py does NOT emit this markup at all
-  // (checked: no traj-badge/traj-glyph/traj-word anywhere in that file) —
-  // it was misidentified as a third builder when this comment was first
-  // written; corrected 2026-08-30 during code review of this same fix.
-  // Two sources of truth remain (this file, and the Jinja template), not
-  // one — real markup changes still need updating in both places by hand.
-  //
-  // trajBadgeInner is the two spans a caller mutating an EXISTING badge
-  // element needs (updateRows() below, which only ever finds an
-  // already-rendered element, so state/label/word are guaranteed present —
-  // that's why it doesn't re-check `word` the way trajBadgeHTML's guard
-  // clause does). trajBadgeHTML wraps that in the outer
-  // <span class="traj-badge"> for a caller building the element from
-  // scratch and possibly with no trajectory at all (auth.js's
-  // renderLatestRows, where a row can have no trend to show).
-  function trajBadgeInner(label, word, state) {
-    return '<span class="traj-glyph">' + label + '</span> <span class="traj-word">'
-      + (word || "") + '</span>';
-  }
-
-  function trajBadgeHTML(state, label, word) {
-    if (!state) { return ""; }
-    return '<span class="traj-badge traj-' + state + '" '
-      + 'title="Rank slope over last 3–5 scans">' + trajBadgeInner(label, word, state) + '</span>';
-  }
-
-  var api = { olsSlope: olsSlope, setupForRank: setupForRank,
+  var api = { setupForRank: setupForRank,
               inBuyBand: inBuyBand, exitRank: exitRank,
               badgeForRank: badgeForRank, badgeFor: badgeFor, selectBook: selectBook,
               bookLine: bookLine, bookDots: bookDots,
               indicatorBox: indicatorBox, overflowState: overflowState,
-              trajectoryLabel: trajectoryLabel,
-              trajBadgeInner: trajBadgeInner, trajBadgeHTML: trajBadgeHTML,
-              latestRowMeta: latestRowMeta, todaysRead: todaysRead, DRIFT_EPS: DRIFT_EPS,
               compositeBar: compositeBar, levelChangeBars: levelChangeBars, signedFmt: signedFmt,
               reviewStatus: reviewStatus, localISODate: localISODate, shortDate: shortDate,
               COMPOSITE_FULL_SCALE: COMPOSITE_FULL_SCALE };

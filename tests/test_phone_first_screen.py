@@ -1,9 +1,8 @@
-"""Phone first screen, guest banner, Data Health and the Backtest table
+"""Phone first screen, Data Health and the Backtest table
 (spec 2026-11-16-phone-first-screen-and-opened-row, part 4a).
 
-Measured at 375x812 as a guest, the first theme row started at 1,115px; it now starts
-at about 750px (about 715px signed in or with the banner dismissed), with the 44px
-touch-target rules on. These tests pin each part of that; the numbers themselves were
+Measured at 375x812, the first theme row started at 1,115px; it now starts
+at about 715px, with the 44px touch-target rules on. These tests pin each part of that; the numbers themselves were
 measured in a real build, not here.
 """
 import re
@@ -30,33 +29,6 @@ def _phone_block() -> str:
     start = css.index("@media (max-width: 600px) {", start)
     end = css.index("Touch targets", start)
     return css[start:end]
-
-
-# --- guest banner -------------------------------------------------------------------
-
-def test_the_guest_banner_has_a_short_wording_and_a_dismiss_control():
-    page = (_TPL / "index.html.j2").read_text()
-    assert 'class="lag-long"' in page and 'class="lag-short"' in page
-    assert 'id="lag-banner-dismiss"' in page and 'aria-label="Dismiss this notice"' in page
-    assert 'data-lag-date="{{ lag_banner_date }}"' in page
-    block = _phone_block()
-    assert ".lag-long { display: none; }" in block and ".lag-short { display: inline; }" in block
-    assert "flex-wrap: nowrap" in block, "one line on a phone"
-
-
-def test_a_dismissed_banner_stays_dismissed_until_the_data_date_changes():
-    page = (_TPL / "index.html.j2").read_text()
-    assert 'var KEY = "sm.lagBannerDismissed";' in page
-    assert 'localStorage.getItem(KEY) === banner.getAttribute("data-lag-date")' in page
-    assert 'localStorage.setItem(KEY, banner.getAttribute("data-lag-date"))' in page
-    auth = (_ROOT / "dashboard" / "assets" / "auth.js").read_text()
-    assert "window.SMLagBanner.dismissed()" in auth, (
-        "resolving a guest session must not bring a dismissed banner back")
-
-
-def test_the_scan_line_gives_way_to_a_visible_guest_banner_on_a_phone():
-    """The banner names the data date already; the scan line returns when it is dismissed."""
-    assert "body:has(.lag-banner:not([hidden])) .command-bar .mobile-scan-meta { display: none; }" in _phone_block()
 
 
 # --- header, strip and controls on a phone -----------------------------------------------
@@ -90,11 +62,6 @@ def test_a_phone_keeps_one_filters_control_beside_the_guide_link():
 
 def test_the_buy_band_scroller_leaves_room_for_its_fade():
     assert re.search(r"padding: 0 calc\(var\(--space-4\) \* 2\) 0 var\(--space-4\);", _phone_block())
-
-
-def test_dismissing_the_banner_hands_focus_to_the_header_sign_in():
-    page = (_TPL / "index.html.j2").read_text()
-    assert 'var next = document.getElementById("auth-signin");' in page and "next.focus();" in page
 
 
 def test_the_track_record_label_keeps_a_44px_target_but_not_44px_of_layout():

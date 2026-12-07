@@ -27,16 +27,6 @@ def _flagged(themes_cfg: dict | None) -> set[str]:
             if isinstance(cfg, dict) and cfg.get("unbuyable")}
 
 
-def unbuyable_names(themes_cfg: dict | None) -> list[str]:
-    """Flagged theme names, sorted.
-
-    Read from CONFIG, never derived from rendered rows: the baked dashboard is
-    lagged and can carry a smaller universe than a signed-in reader sees, which
-    would silently produce an empty list.
-    """
-    return sorted(_flagged(themes_cfg))
-
-
 def unbuyable_keys(themes_cfg: dict | None) -> frozenset[str]:
     """Flagged names as region-scoped `THEME|<name>` sector keys."""
     return frozenset(f"{THEME_REGION}|{name}" for name in _flagged(themes_cfg))

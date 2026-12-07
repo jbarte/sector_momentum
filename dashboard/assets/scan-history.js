@@ -13,17 +13,10 @@
   var bannerText = banner ? banner.querySelector(".scan-history-text") : null;
   var latestScanId = SCAN_HISTORY.scans[0].id;
 
-  // renderScanLeaderboard() below builds row HTML by string concatenation
-  // and interpolates `sector` (the theme name) and its ticker symbol
-  // unescaped. Not exploitable today — both come from config/themes.yaml via
-  // the pipeline, never from a reader — but hardening against the day any
-  // row field stops being repo-controlled, same as auth.js's
-  // renderLatestRows() (and, until it was removed, scan-digest.js's
-  // fmtChip()). `sector` was missed in
-  // the 2026-08-23 sweep that hardened those two despite this file's own
-  // comment (below) citing auth.js's identical pattern by name; the ticker
-  // call site was then missed in the first fix too. Both caught in code
-  // review the same day.
+  // renderScanLeaderboard() below builds row HTML by string concatenation and
+  // interpolates `sector` (the theme name) and its ticker symbol. Both come from
+  // config/themes.yaml via the pipeline, never from a reader; escaped anyway
+  // against the day any row field stops being repo-controlled (2026-08-23).
   function escapeHtml(s) {
     return String(s)
       .replace(/&/g, "&amp;")
@@ -115,8 +108,7 @@
         var rank1Class = (sc.rank === 1) ? " rank-1" : "";
         // Ticker: `sector` here is `e.key.split("|")[1]`, the plain theme
         // name — the same key window.THEME_TICKERS (build.py -> template ->
-        // JS, keyed by theme name) is looked up on, exactly like auth.js's
-        // renderLatestRows() does for r.gics_sector (auth.js:218-219).
+        // JS, keyed by theme name) is looked up on.
         var ticker = (window.THEME_TICKERS || {})[sector] || "";
         var tickerHtml = ticker ? '<span class="theme-ticker">' + escapeHtml(ticker) + '</span>' : "";
         // The rank cell's left rail is written HERE, not left to
@@ -210,7 +202,7 @@
   // Opening a past scan deliberately leaves the scan id/date line alone: the
   // summary strip describes the latest scan as a unit (its headline is never
   // recomputed for a past scan), and #scan-history-banner names the scan on
-  // screen. That line has one writer, index.html.j2's applyTodaysRead().
+  // screen.
   window.showScan = function (scanId) {
     window.SM_ACTIVE_SCAN_ID = scanId;
     renderScanLeaderboard(scanId);

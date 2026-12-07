@@ -1,9 +1,7 @@
 /* Beginner walkthrough deck: card-stepper state + first-visit auto-show.
  *
  * Deliberately its own module, not folded into auth.js -- auth.js is
- * exclusively sign-in state, and this has nothing to do with it beyond
- * needing to wait for auth.js's first decision to be made (see the
- * auto-show logic added in a later step of this file).
+ * exclusively sign-in state, and this has nothing to do with it.
  *
  * State-tracking (currentStep/next/back/goToStep) is a plain closure over
  * an integer, deliberately decoupled from DOM rendering, so it's testable
@@ -107,20 +105,14 @@ if (typeof window !== "undefined") { window.BeginnerDeck = BeginnerDeck; }
   // testable -- see tests/test_dashboard_js.py's autoshow tests.
   window.BeginnerDeck.maybeAutoShow = function () {
     if (deckDismissed()) { return; }
-    var gate = document.getElementById("gate-modal");
-    if (!gate || gate.hidden) {
-      window.BeginnerDeck.goToStep(1);
-      if (window.SMBeginnerDeckModal) {
-        window.SMBeginnerDeckModal.open();
-        // Shown by itself once is the first visit. Marking only on the last card's
-        // "Got it" reopened it on every reload for anyone who closed it with the X,
-        // Escape or a click outside. It stays reachable from "New here? Start here".
-        window.BeginnerDeck._markDismissed();
-      }
+    window.BeginnerDeck.goToStep(1);
+    if (window.SMBeginnerDeckModal) {
+      window.SMBeginnerDeckModal.open();
+      // Shown by itself once is the first visit. Marking only on the last card's
+      // "Got it" reopened it on every reload for anyone who closed it with the X,
+      // Escape or a click outside. It stays reachable from "New here? Start here".
+      window.BeginnerDeck._markDismissed();
     }
-    // If the gate modal exists and is currently visible, do nothing here --
-    // the MutationObserver below (real-DOM only, not exercised by the node
-    // tests) is what shows the deck once the gate actually closes.
   };
 
   window.BeginnerDeck._markDismissed = function () {
@@ -129,103 +121,10 @@ if (typeof window !== "undefined") { window.BeginnerDeck = BeginnerDeck; }
 })();
 
 /* Real-DOM wiring: not exercised by the node tests above (they call
- * maybeAutoShow() directly), verified by hand in the browser per Task 5
- * Step 5 instead. Guarded so this file still loads harmlessly under the
- * node test stub, which defines no MutationObserver. */
-if (typeof document !== "undefined" && document.addEventListener
-    && typeof MutationObserver !== "undefined") {
-  // Shared by every branch below: reads #gate-modal's CURRENT (already
-  // real, post-render()) hidden state and either shows the deck now or
-  // arranges to show it once the gate actually closes.
-  //
-  // Guarded against a double call: the sm:auth-changed branch below can, in
-  // principle, have both its listener fire AND its timeout fallback fire (a
-  // late but real dispatch racing the fallback) -- without this flag, a
-  // second call after the first already attached a MutationObserver would
-  // attach a second one.
-  var decided = false;
-  function decideAgainstGate() {
-    if (decided) { return; }
-    decided = true;
-    var gate = document.getElementById("gate-modal");
-    if (!gate || gate.hidden) {
-      window.BeginnerDeck.maybeAutoShow();
-      return;
-    }
-    var observer = new MutationObserver(function () {
-      if (gate.hidden) {
-        observer.disconnect();
-        window.BeginnerDeck.maybeAutoShow();
-      }
-    });
-    observer.observe(gate, {attributes: true, attributeFilter: ["hidden"]});
-  }
-
-  // #gate-modal only exists in the markup at all when the build has auth
-  // configured (index.html.j2's `{% if auth %}` block). When it's absent,
-  // auth.js's own top-level guard (missing SUPABASE_CONFIG/#auth-root/
-  // SMSupabase) returns before ever calling render() -- so sm:auth-changed
-  // is never dispatched, and waiting for it below would mean the deck never
-  // auto-shows at all. #gate-modal, if the build has one, is already in the
-  // DOM by the time this script runs (it lives in the header, this script
-  // loads at the end of body) so this check is safe to make immediately,
-  // with no need to wait for DOMContentLoaded first.
-  if (!document.getElementById("gate-modal")) {
-    window.BeginnerDeck.maybeAutoShow();
-  } else if (window.SM_SIGNED_IN !== undefined) {
-    // auth.js's render() sets window.SM_SIGNED_IN immediately before it
-    // dispatches sm:auth-changed (auth.js:100-101) -- the exact same
-    // "has render() already run" signal stops.js already relies on for
-    // this identical race (stops.js:82-84, `if (window.SM_SIGNED_IN)
-    // load()`). Measured empirically in the browser (2026-09-10): the
-    // Supabase client's initial onAuthStateChange callback can resolve
-    // (and so call render() to completion, including its showModal()
-    // call) within tens of milliseconds -- comfortably before this
-    // script, several script tags later in the page, has even loaded.
-    // Waiting exclusively for the event below would then wait forever
-    // for a dispatch that already happened. Since render() runs
-    // atomically (JS is single-threaded; this script's top-level code
-    // cannot execute in the middle of render()'s body), SM_SIGNED_IN
-    // being defined here means render() -- and its showModal() call --
-    // has ALREADY fully finished, so #gate-modal's hidden attribute
-    // already reflects the real decision and can be read immediately.
-    decideAgainstGate();
-  } else {
-    // Fail-open fallback: #gate-modal exists (auth is configured) but
-    // auth.js's own top-level guard may have returned early (missing
-    // #auth-root, SMSupabase not loaded, a CDN failure) -- render() then
-    // never runs, SM_SIGNED_IN stays undefined, and sm:auth-changed never
-    // dispatches. Without this, the listener below waits forever for an
-    // event that will never fire and the deck silently never auto-shows.
-    // Cleared the moment the real event fires, so this only ever takes
-    // effect when it doesn't.
-    var authChangeFallback = window.setTimeout(function () {
-      // auth.js is running and merely slow (the same things it checks before it
-      // does anything): leave the decision to its first render(). Opening now
-      // would put the sign-in gate on top of the deck, one Escape would close
-      // both, and the deck would already count as seen.
-      if (window.SMSupabase && document.getElementById("auth-root")) { return; }
-      decideAgainstGate();
-    }, 2000);
-    document.addEventListener("sm:auth-changed", function onFirstAuthChange() {
-      document.removeEventListener("sm:auth-changed", onFirstAuthChange);
-      window.clearTimeout(authChangeFallback);
-      // auth.js's render() dispatches sm:auth-changed BEFORE it calls
-      // showModal() (see dashboard/assets/auth.js: the dispatchEvent call is
-      // several lines above the showModal()/showModal(false) branch at the
-      // end of render()). dispatchEvent runs listeners synchronously, so at
-      // the moment this fires, #gate-modal's `hidden` attribute still holds
-      // its PRE-render() value (the template bakes it `hidden` initially) --
-      // not this render() call's decision. Reading gate.hidden here directly
-      // would see it still `true` for a first-time guest and open the deck a
-      // few lines before render() opens the gate modal too, in the same
-      // synchronous tick -- the exact simultaneous-open this task exists to
-      // prevent. Deferring to a fresh task lets render() (and its
-      // showModal() call) finish first, so gate.hidden reflects the real
-      // decision by the time we read it.
-      window.setTimeout(decideAgainstGate, 0);
-    });
-  }
+ * maybeAutoShow() directly). Guarded so this file still loads harmlessly under
+ * the node test stub, which defines no addEventListener. */
+if (typeof document !== "undefined" && document.addEventListener) {
+  window.BeginnerDeck.maybeAutoShow();
 
   // An auto-shown deck is already marked seen (maybeAutoShow). This covers the
   // other route: a reader who opened it from "New here? Start here" before it

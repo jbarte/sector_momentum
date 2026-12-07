@@ -20,7 +20,6 @@
   .card { margin: 12px 8px 16px; }
   .card > .tab-panel { padding: 14px 10px; }
   .card > .tabs { padding: 0 8px; }
-  .lag-banner { margin: 0 var(--space-4) var(--space-3); }
   /* Wrapped stats start flush left: the separators are drawn on every item but
      the first, so a wrapped line began with a stray indent and a rule. */
   .horizon-stats { gap: 4px var(--space-4); }
@@ -335,16 +334,14 @@
 /* ---------------------------------------------------------
    Phone first screen (spec 2026-11-16-phone-first-screen-and-opened-row)
    ---------------------------------------------------------
-   Measured at 375x812 as a guest, the first theme row started 1,115px down the page:
-   header 189 + guest banner 114 + summary strip 309 + about 470 of tabs, horizon,
+   Measured at 375x812, the first theme row started about 1,000px down the page:
+   header 189 + summary strip 309 + about 470 of tabs, horizon,
    filters and review panel. This block is the compact version of each, and sits
    after the older mobile blocks so it wins. */
 @media (max-width: 600px) {
   /* Header: title with Sign in and the theme control, then the segment toggle, then
      the scan date. The date shares the toggle's row when it fits and wraps under it
-     when it does not (the Sentiment badge makes the toggle too wide at 375px), and is
-     hidden while the guest banner is showing, because the banner already names the
-     data date. */
+     when it does not (the Sentiment badge makes the toggle too wide at 375px). */
   .command-bar {
     gap: var(--space-2) var(--space-3);
     padding: var(--space-2) var(--space-4);
@@ -353,26 +350,11 @@
   .command-bar h1 { flex: 1 1 auto; }
   .command-bar .segment-toggle { order: 2; }
   .command-bar .mobile-scan-meta { order: 3; width: auto; margin-left: auto; }
-  body:has(.lag-banner:not([hidden])) .command-bar .mobile-scan-meta { display: none; }
   /* The sign-in form spans the header instead of hanging off a button near its right
      edge (it was 293px wide and ran off the left of the screen). */
   .auth-root { position: static; }
   .auth-form { left: var(--space-4); right: var(--space-4); top: calc(100% - var(--space-1)); }
   .auth-form input[type="email"] { flex: 1; width: auto; min-width: 0; }
-
-  /* Guest banner: one line, the short wording, dismissable. */
-  .lag-banner {
-    flex-wrap: nowrap;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
-    margin: 0 var(--space-4) var(--space-2);
-    border-radius: var(--radius-pill);
-    font-size: 12px;
-  }
-  .lag-long { display: none; }
-  .lag-short { display: inline; }
-  .lag-banner-text { flex: 1; min-width: 0; }
 
   /* Summary strip: tighter cells, the buy band on one scrolling line, and the
      benchmark chips beside their label instead of under it. */
@@ -424,8 +406,6 @@
   .control-chip,
   .more-filters summary,
   .segment-btn,
-  .lag-banner-btn,
-  .lag-banner-dismiss,
   /* The track-record guide trigger. It inherited its 44px from
      `.context-chips { min-height: 44px }` while it lived in the header;
      that rule went with the SPY/VIX chips, leaving an ~15px-tall 11px

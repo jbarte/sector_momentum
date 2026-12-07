@@ -241,7 +241,7 @@ def _compute_setup(row: dict, horizon=None, *, universe_size: int) -> None:
 # ---------------------------------------------------------------------------
 
 # Composite cell rendering. Mirrors `compositeBar` in dashboard/assets/rescore.js
-# — the signed-in upgrade and the scan-history view build the same markup in JS,
+# — the scan-history view builds the same markup in JS,
 # so the two implementations must stay in step (guarded by
 # test_composite_bar_python_and_js_agree).
 COMPOSITE_FULL_SCALE = 1.6

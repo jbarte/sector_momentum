@@ -68,14 +68,13 @@ def test_white_on_the_primary_buttons_clears_aa_in_both_states():
 def test_the_sign_in_field_and_its_button_are_one_height():
     chrome = _css("_chrome.css.j2")
     assert "min-height: var(--control-h)" in _rule(chrome, '.auth-form input[type="email"]')
-    assert "min-height: var(--control-h)" in _rule(chrome, ".auth-form .pill-button,\n.gate-modal .pill-button,\n.methodology-modal .pill-button")
+    assert "min-height: var(--control-h)" in _rule(chrome, ".auth-form .pill-button,\n.methodology-modal .pill-button")
     assert re.search(r"--control-h:\s*32px", _css("_foundation.css.j2"))
 
 
-def test_dialog_and_banner_buttons_are_pills_like_the_rest():
+def test_dialog_buttons_are_pills_like_the_rest():
     chrome = _css("_chrome.css.j2")
     assert "border-radius: var(--radius-pill)" in _rule(chrome, ".beginner-deck-nav button")
-    assert "border-radius: var(--radius-pill)" in _rule(chrome, ".lag-banner-btn")
 
 
 # --- type --------------------------------------------------------------------------
@@ -95,7 +94,7 @@ def test_every_font_size_is_on_the_scale():
 
 def test_popup_headings_are_the_display_font_at_600():
     chrome = _css("_chrome.css.j2")
-    body = _rule(chrome, ".gate-modal h2,\n.methodology-modal h2,\n.guide-modal h2")
+    body = _rule(chrome, ".methodology-modal h2,\n.guide-modal h2")
     assert "font-family: var(--font-display)" in body and "font-weight: 600" in body
     assert "font-family: var(--font-display)" in _rule(chrome, ".methodology-modal h3")
     assert re.search(r"b,\s*strong\s*\{\s*font-weight:\s*600", _css("_foundation.css.j2")), "bold is 600, not 700"

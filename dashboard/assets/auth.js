@@ -11,28 +11,11 @@
 
   var sb = window.SMSupabase;  // shared client — see assets/supabase-client.js
 
-  // renderLatestRows() below builds rows by string concatenation and
-  // interpolates r.gics_sector and the theme's ticker symbol unescaped. Not
-  // exploitable today — both come from config/themes.yaml via the pipeline,
-  // never from a reader — but hardening against the day any row field stops
-  // being repo-controlled. Found in the 2026-08-23 sweep; the ticker call
-  // site was missed in the original pass and added in review the same day.
-  function escapeHtml(s) {
-    return String(s)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
-
   var signinBtn = document.getElementById("auth-signin");
   var headerForm = document.getElementById("auth-form");
   var userBox = document.getElementById("auth-user");
   var emailLabel = document.getElementById("auth-email-label");
   var signoutBtn = document.getElementById("auth-signout");
-  var modal = document.getElementById("gate-modal");
-  var continueBtn = document.getElementById("gate-continue");
 
   var MSG = {
     sent: "Link sent — check your inbox.",
@@ -46,231 +29,16 @@
     if (statusEl) statusEl.textContent = key ? MSG[key] : "";
   }
 
-  function guestDismissed() {
-    try { return localStorage.getItem("guest_dismissed") === "1"; }
-    catch (e) { return false; }
-  }
-
-  /* The gate modal declared aria-modal="true" but implemented none of it: no
-   * focus move, no trap, no Escape, no backdrop close — the first Tab landed
-   * behind the overlay. window.SMModal (templates/_modal.js.j2, already used by
-   * the methodology and tab-guide modals) provides all of it, and is defined
-   * earlier in the page than this file loads.
-   *
-   * Fail-open: if the helper is somehow absent, fall back to the plain hidden
-   * toggle. A missing a11y helper must not take sign-in down with it. */
-  var gate = (window.SMModal && modal)
-    ? window.SMModal.bind(modal, {closeBtn: continueBtn})
-    : null;
-
-  function showModal(show) {
-    if (!modal) { return; }
-    if (!gate) { modal.hidden = !show; return; }
-    if (show) { gate.open(); } else { gate.close(); }
-  }
-
   function render(session) {
     var signedIn = !!(session && session.user);
-    /* The Enter/Hold/Exit badge is the signed-in tier (BADGES_GATED in the page).
-     * Everything that renders a badge reads this flag, so it must be set
-     * before any of them run — including the guest case, where it stays
-     * false and the badge pass strips whatever the build baked. */
+    /* Read by the scripts that only act for an account (stops.js), so it is set
+     * before the event that wakes them. */
     window.SM_SIGNED_IN = signedIn;
     document.dispatchEvent(new CustomEvent("sm:auth-changed"));
     signinBtn.hidden = signedIn;
     userBox.hidden = !signedIn;
     emailLabel.textContent = signedIn ? (session.user.email || "") : "";
-    var lagBanner = document.getElementById("lag-banner");
-    // A guest who dismissed the notice for today's data keeps it dismissed.
-    if (lagBanner) lagBanner.hidden = signedIn || !!(window.SMLagBanner && window.SMLagBanner.dismissed());
-    if (signedIn) {
-      headerForm.hidden = true;
-      showModal(false);
-    } else {
-      // First-visit landing modal (suppressed on return visits by the flag).
-      showModal(!guestDismissed());
-    }
-  }
-
-  /* Mirrors the static build's markup in index.html.j2 (same classes) so the
-   * two render paths look identical. */
-  var UNBUYABLE_BADGE =
-    '<span class="unbuyable-badge"'
-    + ' title="No UCITS equivalent exists, so this cannot be bought from an EU'
-    + ' account. It is still scored because it shapes how every other theme'
-    + ' ranks.">⊘ not buyable in EU</span>';
-
-  var _upgraded = false;
-
-  function upgradeLeaderboard() {
-    if (_upgraded) return;
-    var tbody = document.querySelector("#leaderboard-table tbody");
-    if (!tbody) return;
-    _upgraded = true;
-    sb.from("v_recent_scores")
-      .select("scan_id, run_at, region, gics_sector, level_score, change_score, "
-            + "data_score, composite, rank")
-      .order("scan_id", { ascending: true })
-      .order("region", { ascending: true })
-      .order("rank", { ascending: true })
-      .then(function (res) {
-        if (res.error || !res.data || !res.data.length) { _upgraded = false; return; }
-        var meta = (window.Rescore && window.Rescore.latestRowMeta)
-          ? window.Rescore.latestRowMeta(res.data) : {};
-        var maxScan = res.data.reduce(
-          function (m, r) { return r.scan_id > m ? r.scan_id : m; }, -Infinity);
-        var latest = res.data.filter(function (r) { return r.scan_id === maxScan; });
-        renderLatestRows(tbody, latest, meta);
-        markLive();
-        reapplyFilters();
-        // The live rows ride on the event so the page can rewrite the facts
-        // it baked from the gated scan (applyTodaysRead) without a second
-        // v_recent_scores query. Listeners that don't need them ignore detail.
-        document.dispatchEvent(new CustomEvent("sm:leaderboard-upgraded",
-          { detail: { rows: latest } }));
-        // After the listeners: applyHorizonBadges() writes the band classes the
-        // sort's band-boundary pass reads.
-        if (typeof window.reapplyLeaderboardSort === "function") window.reapplyLeaderboardSort();
-      });
-  }
-
-  /* The rebuilt rows replace the baked ones, so the active filters are applied
-   * to them again. Sorting stays available signed in: it only needs the cells and
-   * data-theme-id that renderLatestRows() emits, not data-theme-key. (A sort the
-   * reader picked before the live rows arrived is put back after the
-   * sm:leaderboard-upgraded listeners have run -- see below.) */
-  function reapplyFilters() {
-    if (typeof window.applyFilters === "function") window.applyFilters();
-  }
-
-  function renderLatestRows(tbody, rows, meta) {
-    meta = meta || {};
-    var byRegion = {};
-    rows.forEach(function (r) { (byRegion[r.region] || (byRegion[r.region] = [])).push(r); });
-    // Preserve the static drill-down panels (keyed by theme_id) so signed-in
-    // rows stay expandable; re-appended under each rebuilt row below.
-    var bdRows = {};
-    Array.prototype.forEach.call(tbody.querySelectorAll(".breakdown-row"),
-      function (r) { bdRows[r.id] = r; });
-    tbody.innerHTML = "";
-    // window.COHORTS (injected by build.py from src/cohorts.py) decides which
-    // regions may render. There is deliberately NO fallback list: v_recent_scores
-    // has no region filter and the retired US/EU sector rows are still in the
-    // table, so a default would put dead sectors back on the leaderboard for
-    // signed-in users. No COHORTS means render nothing.
-    var cohorts = (window.COHORTS && window.COHORTS.length) ? window.COHORTS : [];
-    cohorts.forEach(function (cohort) {
-      var region = cohort.region;
-      var list = byRegion[region] || [];
-      if (!list.length) return;
-      list.sort(function (a, b) { return a.rank - b.rank; });
-      list.forEach(function (r) {
-        var tr = document.createElement("tr");
-        tr.className = "leaderboard-row";
-        // Baked rows (rows.py/index.html.j2) carry both of these so the
-        // row-expand disclosure is keyboard-reachable on first paint;
-        // toggleBreakdown() sets aria-expanded on interaction but never
-        // tabindex, since tabindex="0" is expected to already be there.
-        // Without this, a signed-in reader loses keyboard access to every
-        // row until upgradeLeaderboard() has already been used with a mouse.
-        tr.setAttribute("tabindex", "0");
-        tr.setAttribute("aria-expanded", "false");
-        tr.dataset.region = r.region;
-        tr.dataset.sector = r.gics_sector;
-        tr.dataset.themeId = region + "-" + r.gics_sector.replace(/ /g, "_");
-        var rank = (r.rank === null || isNaN(r.rank)) ? "—" : Math.round(r.rank);
-        var m = meta[r.region + "|" + r.gics_sector] || {};
-        // The same filter attributes the static build emits, so the filter bar
-        // works on signed-in rows too — minus data-setup. That one is written
-        // by applyHorizonBadges() instead: the badge is action-aware, so it
-        // needs the holdings set, which positions.js is still fetching at this
-        // point. The page's applyHorizonBadges() pass owns data-setup and the
-        // badge element for every row on both render paths; it runs on
-        // sm:leaderboard-upgraded and again on sm:positions-changed.
-        tr.dataset.trend = m.trajectory_state || "";
-        // v_recent_scores has no buyability column; window.UNBUYABLE carries it
-        // from the build so the marker and the suppressed Enter prompt survive
-        // sign-in. applyHorizonBadges() reads data-unbuyable.
-        // Region-scoped, matching src/universe.is_unbuyable: the flag belongs to
-        // a THEME, and a same-named row in another cohort is a different
-        // instrument that is perfectly tradeable.
-        var unbuyable = r.region === "THEME"
-          && (window.UNBUYABLE || []).indexOf(r.gics_sector) !== -1;
-        if (unbuyable) { tr.dataset.unbuyable = "1"; }
-        tr.dataset.composite = (r.composite === null || r.composite === undefined) ? "" : r.composite;
-        tr.dataset.change = (r.change_score === null || r.change_score === undefined) ? "" : r.change_score;
-        tr.dataset.level = (r.level_score === null || r.level_score === undefined) ? "" : r.level_score;
-        tr.dataset.rank = (r.rank === null || isNaN(r.rank)) ? "" : Math.round(r.rank);
-        var deltaInner = m.arrow
-          ? '<span class="arrow ' + m.arrow_class + '">' + m.arrow + "</span> " + (m.delta_rank || "—")
-          : (m.delta_rank || "—");
-        // Tooltip mirrors the template's: it is the only explanation of what
-        // Trend measures since the column header that carried it was removed.
-        // Empty (not an em dash) when there is no trajectory: this now sits
-        // INSIDE the theme cell, where a bare text node gets no margin from
-        // `.theme-cell > * + *` and would render jammed against the ticker.
-        // No badge is already how the board says "no trend".
-        var trendInner = Rescore.trajBadgeHTML(
-          m.trajectory_state, m.trajectory_label, m.trajectory_word);
-        var ticker = (window.THEME_TICKERS || {})[r.gics_sector] || "";
-        var tickerHtml = ticker ? '<span class="theme-ticker">' + escapeHtml(ticker) + '</span>' : "";
-        // rank-1 is a static fact about this row (not horizon-dependent, unlike
-        // in-buy-band/in-band-rail below), so it's baked here rather than left
-        // to applyHorizonBadges() — that function only ever toggles the two
-        // in-band classes, never rank-1.
-        var rank1Class = (r.rank === 1) ? " rank-1" : "";
-        tr.innerHTML =
-          // No band class here: this rebuild ends by dispatching
-          // sm:leaderboard-upgraded, and applyHorizonBadges() writes the
-          // highlight from the active horizon.
-          '<td class="rank-cell"><span class="rank-badge' + rank1Class + '">' + rank + "</span></td>" +
-          "<td class=\"theme-cell\"><span class=\"theme-name\">" + escapeHtml(r.gics_sector) + "</span>" + tickerHtml
-            + (unbuyable ? UNBUYABLE_BADGE : "") + trendInner + "</td>" +
-          '<td class="composite-cell">' + Rescore.compositeBar(r.composite) + "</td>" +
-          '<td data-sort-value="' + (r.level_score === null || r.level_score === undefined ? "" : r.level_score) + '">'
-            + Rescore.levelChangeBars(r.level_score, r.change_score) + "</td>" +
-          '<td class="delta-cell">' + deltaInner + "</td>" +
-          // Empty stop-status cell, same as the baked template's. stops.js
-          // fills it after this rebuild dispatches sm:leaderboard-upgraded,
-          // which it listens for. Omitting it would leave these rows one
-          // cell short of the header and collapse the column on exactly the
-          // readers who have stop data to show.
-          '<td class="stop-cell"></td>';
-        tbody.appendChild(tr);
-        var bd = bdRows["bd-" + tr.dataset.themeId];
-        if (bd) tbody.appendChild(bd);
-      });
-    });
-  }
-
-  /* Adds the Live chip only. The scan id/date lines and the "Today's read"
-   * headline are NOT updated here: they are the page's (index.html.j2's
-   * applyTodaysRead(), fed the live rows on sm:leaderboard-upgraded).
-   *
-   * This comment used to say the template rendered no scan-date element at
-   * all, so there was nothing to update. That stopped being true once the
-   * summary strip and the scan-meta rows were added, and the decision was
-   * never revisited — which is how a signed-in reader came to see "Scan #187"
-   * and last week's leader beside this very chip (fixed 2026-09-18). */
-  function markLive() {
-    if (document.getElementById("live-chip")) { return; }
-    // Prefer the market-context control, so Live sits with the chips it belongs
-    // to and inherits their tap-for-explanation affordance. It used to go
-    // straight into .meta-cluster, where it was a bare hardcoded English word
-    // with no tooltip and no explanation anywhere on the site.
-    // Stage 4 moved the market-context chips out of the command bar into the
-    // summary strip's Cell C. This lookup must follow them, or it silently
-    // takes the fallback below and Live lands back in the header, away from
-    // the chips it belongs with and away from their tap-for-explanation.
-    var host = document.getElementById("market-context-chips")
-            || document.querySelector(".command-bar .meta-cluster");
-    if (!host) { return; }
-    var chip = document.createElement("span");
-    chip.id = "live-chip";
-    chip.className = "chip chip-up";
-    chip.textContent = "Live";
-    chip.setAttribute("title", "Showing the latest scan");
-    host.insertBefore(chip, host.firstChild);
+    if (signedIn) headerForm.hidden = true;
   }
 
   signinBtn.addEventListener("click", function () {
@@ -281,19 +49,7 @@
     }
   });
 
-  /* Only the explicit "Continue as guest" press suppresses the modal on future
-   * visits. Escape and backdrop-click (added by SMModal) just close it for now:
-   * an accidental Escape should not permanently hide the sign-in prompt. The
-   * helper closes the overlay itself, so this only records the choice. */
-  if (continueBtn) {
-    continueBtn.addEventListener("click", function () {
-      try { localStorage.setItem("guest_dismissed", "1"); } catch (e) {}
-      if (!gate) { showModal(false); }
-    });
-  }
-
-  // Bind every magic-link form (header dropdown + landing modal) to the same
-  // signInWithOtp flow. Each form owns its own email input and status span.
+  // The header's magic-link form.
   var forms = Array.prototype.slice.call(document.querySelectorAll(".auth-form"));
   forms.forEach(function (form) {
     var emailInput = form.querySelector(".auth-email");
@@ -326,17 +82,14 @@
     sb.auth.signOut().catch(function () {});
   });
 
-  /* upgradeLeaderboard() has no inverse: it replaces the baked (lagged) rows
-   * with live ones. Unwinding that by hand means restoring several pieces of
-   * state plus whatever listened to sm:leaderboard-upgraded — so instead, sign-out reloads
-   * the baked page, which IS the gated state. positions.js and alert-prefs.js
-   * clear themselves on SIGNED_OUT; the leaderboard was the only leak.
+  /* Sign-out reloads the page, so nothing personal (stars, stop markers, the
+   * book lock, the email) can be left behind by a script that missed the event.
    *
    * Reload rules, both load-bearing:
    *   - only on SIGNED_OUT with a session seen earlier in this page's life.
-   *     A guest load fires INITIAL_SESSION(null), and older supabase-js builds
-   *     could emit SIGNED_OUT there too — reloading on a null session alone
-   *     would be an infinite reload loop for every guest.
+   *     A signed-out load fires INITIAL_SESSION(null), and older supabase-js
+   *     builds could emit SIGNED_OUT there too: reloading on a null session
+   *     alone would be an infinite reload loop for every visitor.
    *   - navigate to pathname+search, dropping any hash. A magic-link redirect
    *     arrives as #access_token=…; reloading with that hash intact would let
    *     detectSessionInUrl re-consume it and sign the user straight back in.
@@ -350,7 +103,6 @@
       return;
     }
     render(session);
-    if (session && session.user) upgradeLeaderboard();
   });
 
   /* A failed magic-link redirect (expired/invalid link) comes back with

@@ -114,7 +114,7 @@ def test_build_py_calls_todays_read_with_theme_rows_not_leaderboard_rows():
     scan_id ever mixed cohorts (a restored/backfilled snapshot, a
     transitional scan). A functional test would need DB fixtures build.py
     doesn't take as a parameter, so this pins the call site directly, the
-    same technique test_badge_gating.py's
+    same technique test_badge_rules.py's
     test_gating_suppresses_setup_before_data_json_is_built() uses for a
     build.py ordering guarantee it can't exercise end-to-end either."""
     build_text = (Path(__file__).parent.parent / "dashboard" / "build.py").read_text()

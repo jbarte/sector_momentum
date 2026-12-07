@@ -58,9 +58,8 @@
   // Row identity: classify by cohort (data-region), not by which name
   // attribute happens to be present. Rows in the THEME cohort are themes
   // regardless of whether data-sector or the legacy data-theme is set;
-  // everything else is a sector keyed by its region. Both the static build
-  // (index.html.j2) and the live-upgrade rebuild (auth.js) set data-region
-  // + data-sector on every row, including THEME ones — data-theme only
+  // everything else is a sector keyed by its region. The build (index.html.j2)
+  // sets data-region + data-sector on every row, including THEME ones — data-theme only
   // exists as a fallback for any pre-unification markup that still sets it.
   // Anything else (region headers, breakdown rows) yields null and is
   // skipped.
@@ -241,10 +240,4 @@
     }
   });
 
-  // Sector leaderboard is rebuilt asynchronously by auth.js; (re)decorate then.
-  document.addEventListener("sm:leaderboard-upgraded", function () {
-    if (!signedIn) return;
-    if (held) decorateAll();
-    else loadHoldings().then(decorateAll);
-  });
 })();
