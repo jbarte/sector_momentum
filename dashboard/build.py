@@ -470,9 +470,7 @@ def main() -> None:
     # Page-specific context that stays in build.py (complex, stable)
     # ------------------------------------------------------------------
 
-    # Leaderboard rows + enrichment — one path for every cohort (US, EU,
-    # THEME). history_df already carries all three cohorts because
-    # history_df above was fetched with regions=None.
+    # Leaderboard rows + enrichment, from the THEME-scoped history_df loaded above.
     logger.info("Building leaderboard …")
     leaderboard_rows, scan_date = _build_leaderboard_rows(history_df)
     trajectories = _compute_rank_trajectories(history_df)

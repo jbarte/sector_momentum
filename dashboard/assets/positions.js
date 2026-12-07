@@ -234,6 +234,7 @@
     if (now && !signedIn) {
       signedIn = true;
       loadHoldings().then(decorateAll);   // themes page: static rows decorate now
+      announce();   // "loading": the badge pass clears the built band badges meanwhile
     } else if (!now && signedIn) {
       signedIn = false;
       clearAll();

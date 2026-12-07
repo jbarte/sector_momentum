@@ -35,8 +35,7 @@ rule above is the one that says what to buy and sell, so it is the one pinned.
 
 Deterministic and synthetic: no timestamps, no database rows. It is rebuilt
 daily with the dashboard but only changes when a rule or a preset does -- which
-is exactly when the app needs to know. Nothing in it is a real score, so it
-leaks nothing the content gate protects.
+is exactly when the app needs to know. Nothing in it is a real score.
 """
 from __future__ import annotations
 

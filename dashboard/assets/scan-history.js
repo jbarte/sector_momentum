@@ -224,6 +224,9 @@
     // default horizon's. Re-run the single writer so it matches whatever the
     // reader has selected; these rows carry data-rank, so the pass applies.
     if (typeof applyHorizonBadges === "function") { applyHorizonBadges(); }
+    // It also predates the stars and stop markers: put them back for a signed-in
+    // reader (this announces sm:positions-changed, which stops.js listens for).
+    if (window.SMPositions) { window.SMPositions.refreshLockUI(); }
     updateShowingBadge(latestScanId);
     if (banner) banner.style.display = "none";
     if (typeof switchTab === "function") switchTab("leaderboard", document.querySelector('.tab-btn'));

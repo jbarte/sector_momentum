@@ -87,7 +87,7 @@ _SCAN_CHILD_TABLES = (
 _INIT_DB_LOCK_KEY_SQL = "SELECT pg_advisory_xact_lock(hashtext('sector_momentum.init_db'))"
 
 # The `scans` health columns, shared by every reader and writer of them
-# (save_scan's INSERT, get_latest_health's and get_health_for_scan's SELECT).
+# (save_scan's INSERT and get_latest_health's SELECT).
 # One list, not three independently hand-maintained copies: code review
 # (2026-08-23) flagged the prior three-way duplication as the kind of drift a
 # column silently dropped from one of them — a real DB simply never returning
@@ -519,7 +519,7 @@ def get_scan_history(
 
 
 def _health_row_from_df(df: pd.DataFrame) -> dict | None:
-    """Shared by get_latest_health and get_health_for_scan: one row of
+    """For get_latest_health: one row of
     `scans` health columns, with NaN normalized to None (old scan rows
     predate a given column and read back as NaN, not absent)."""
     if df.empty:

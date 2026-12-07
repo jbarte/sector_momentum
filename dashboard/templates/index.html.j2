@@ -196,7 +196,7 @@
         <div class="filter-bar" id="leaderboard-filter-bar">
           <div class="filter-group" role="group" aria-label="Setup">
             <button type="button" class="filter-chip" data-filter-group="setup" data-filter-value="entry" aria-pressed="false">▲ Enter</button>
-            <button type="button" class="filter-chip" data-filter-group="setup" data-filter-value="hold" aria-pressed="false">● Hold</button>
+            <button type="button" class="filter-chip" data-filter-group="setup" data-filter-value="hold" aria-pressed="false" hidden>● Hold</button>
             <button type="button" class="filter-chip" data-filter-group="setup" data-filter-value="exit" aria-pressed="false">▼ Exit</button>
           </div>
           <div class="filter-group" role="group" aria-label="Trend">
@@ -546,7 +546,7 @@ function _leaderboardRowForKey(key) {
 }
 
 // The single writer of every leaderboard badge — the horizon switch, the
-// signed-in rebuild and the holdings toggle all end up here. They used to each
+// sign-in and the holdings toggle all end up here. They used to each
 // emit their own badge markup, and they had already drifted (a since-removed
 // rescore path was still using the pre-band trajectory heuristic that
 // _compute_setup replaced).
@@ -1277,6 +1277,21 @@ function applyHorizonBadges() {
   // mobile-render-coalescing-design.md.
   if (typeof applyFilters !== 'function') { applyBandBoundaries(); }
 
+  // "Hold" is a badge only a known holding can have, so without holdings its
+  // filter chip could only ever empty the table.
+  var holdChip = document.querySelector('.filter-chip[data-filter-value="hold"]');
+  if (holdChip) {
+    holdChip.hidden = holdings !== 'ready';
+    // Hiding the chip without dropping the state it set would leave an invisible
+    // filter on. The guard is for the init call, which can run before
+    // _filterState's `var` is evaluated.
+    if (holdChip.hidden && typeof _filterState !== 'undefined' && _filterState) {
+      _filterState.setup = _filterState.setup.filter(function (v) { return v !== 'hold'; });
+      holdChip.classList.remove('active');
+      holdChip.setAttribute('aria-pressed', 'false');
+    }
+  }
+
   if (typeof applyFilters === 'function') { applyFilters(); }
 
   if (typeof renderReviewPanel === 'function') { renderReviewPanel(); }
@@ -1302,8 +1317,8 @@ document.addEventListener('sm:positions-changed', applyHorizonBadges);
 // are written here; the unit words are i18n-managed nodes and must not be
 // touched, or a language switch would blank them.
 // animate is true only for the reader's own horizon switch: a changed number
-// then fades up so the change is noticed. Init and the signed-in re-render
-// (where the numbers may shift with the rebuilt board) set the text and stay still.
+// then fades up so the change is noticed. Every other pass sets the
+// text and stays still.
 function renderHorizonStats(key, animate) {
   var h = null;
   for (var i = 0; i < HORIZONS.length; i++) {

@@ -34,3 +34,22 @@ def test_account_features_still_wait_for_a_session():
     positions = (_DASH / "assets" / "positions.js").read_text(encoding="utf-8")
     assert "onAuthStateChange" in positions
     assert 'if (!signedIn || loadFailed) return "unknown";' in positions
+
+
+def test_hold_filter_is_offered_only_with_known_holdings():
+    """Signed out no row can be "hold", so the chip would only empty the table."""
+    page = (_DASH / "templates" / "index.html.j2").read_text(encoding="utf-8")
+    assert 'data-filter-value="hold" aria-pressed="false" hidden>' in page
+    assert "holdChip.hidden = holdings !== 'ready';" in page
+
+
+def test_returning_from_a_past_scan_redecorates_the_rows():
+    js = (_DASH / "assets" / "scan-history.js").read_text(encoding="utf-8")
+    restore = js.split("window.restoreLatest = function () {", 1)[1].split("\n  };", 1)[0]
+    assert "window.SMPositions.refreshLockUI()" in restore
+
+
+def test_badges_are_cleared_while_holdings_load():
+    js = (_DASH / "assets" / "positions.js").read_text(encoding="utf-8")
+    started = js.split("loadHoldings().then(decorateAll);", 1)[1].split("} else", 1)[0]
+    assert "announce();" in started

@@ -644,7 +644,7 @@ protection only by misrepresenting the universe.
 What sign-in actually gates — alerts, stop-loss tracking, the review calendar,
 holdings, the live board — is the product; four theme names that a third of
 any historical board would have named anyway are not. No code changed;
-`LAG_DAYS = 7` stands.
+`LAG_DAYS = 7` stood until the gate was removed on 2026-12-07.
 
 **Two of the original item's four open questions had already answered
 themselves** before this was picked up, both worth keeping:
@@ -691,7 +691,8 @@ dashboard's drill-down tab covers most of the need.
   Two things to know: the site is now only as fresh as the last deploy, for
   signed-in readers too (a local `make scan` no longer shows until the next
   build); and a signed-in reader can see the plain-band badge for a moment before
-  holdings load. Closes the Parked *Sentiment page never upgrades* and
+  the session resolves. The Hold filter chip shows only once holdings are known.
+  Closes the Parked *Sentiment page never upgrades* and
   *Signed-in drill-down gap* items.
 
 - **"Sign in" stayed on screen when signed in, and the walkthrough reopened on every

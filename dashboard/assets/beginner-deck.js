@@ -88,13 +88,8 @@ if (typeof window !== "undefined") { window.BeginnerDeck = BeginnerDeck; }
   if (backBtn) { backBtn.addEventListener("click", BeginnerDeck.back); }
 })();
 
-/* First-visit auto-show, sequenced after the sign-in gate modal.
- *
- * maybeAutoShow() is deliberately a plain, synchronous decision function
- * with no MutationObserver inside it -- that keeps it testable under node
- * with a minimal document stub (see tests/test_dashboard_js.py). The
- * MutationObserver wiring below calls it at the right moments; the
- * decision logic itself doesn't need to know about observers at all. */
+/* First-visit auto-show. maybeAutoShow() is a plain, synchronous decision
+ * function so it is testable under node. */
 (function () {
   function deckDismissed() {
     try { return localStorage.getItem("deck_dismissed") === "1"; }
