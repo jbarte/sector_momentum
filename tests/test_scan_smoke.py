@@ -1,6 +1,5 @@
 """Smoke tests for scan.py utility functions (no network calls)."""
 
-import math
 import sys
 from pathlib import Path
 
@@ -168,7 +167,6 @@ def _run_minimal_scan(monkeypatch, extra_argv=None, prior_health=None, health_ch
             fetch_kwargs.append(k)
         return prices
 
-    monkeypatch.setattr("scan.fetch_prices", _fake_fetch_prices)
     monkeypatch.setattr("scan._load_config", lambda path: (
         _make_minimal_themes_cfg() if "themes" in path
         else _make_minimal_scan_cfg() if "universe" in path
@@ -403,7 +401,6 @@ def test_coverage_guard_aborts_on_partial_scan(monkeypatch):
     """run() returns 1 if <80% of expected sectors produce signal rows."""
     import scan
     import src.data.prices as _prices_mod
-    import src.scoring as _scoring_mod
 
     themes_cfg = {"benchmark": "SPY",
                   "themes": {f"Theme{i}": {"ticker": f"T{i}"} for i in range(20)}}
@@ -419,7 +416,6 @@ def test_coverage_guard_aborts_on_partial_scan(monkeypatch):
     prices = _make_minimal_prices()
     monkeypatch.setattr(sys, "argv", ["scan.py", "--dry-run", "--no-finbert"])
     monkeypatch.setattr(_prices_mod, "fetch_prices", lambda *a, **k: prices)
-    monkeypatch.setattr(scan, "fetch_prices", lambda *a, **k: prices)
     monkeypatch.setattr("scan._load_config", lambda path: (
         themes_cfg if "themes" in path
         else {"price_lookback_days": 252} if "universe" in path else {}))
@@ -436,7 +432,6 @@ def test_coverage_guard_passes_at_80_percent(monkeypatch):
     import src.data.prices as _prices_mod
     import src.scoring as _scoring_mod
     import src.state as _state_mod
-    import src.report as _report_mod
     from unittest.mock import MagicMock
 
     themes_cfg = {"benchmark": "SPY",
@@ -453,7 +448,6 @@ def test_coverage_guard_passes_at_80_percent(monkeypatch):
     prices = _make_minimal_prices()
     monkeypatch.setattr(sys, "argv", ["scan.py", "--dry-run", "--no-finbert"])
     monkeypatch.setattr(_prices_mod, "fetch_prices", lambda *a, **k: prices)
-    monkeypatch.setattr(scan, "fetch_prices", lambda *a, **k: prices)
     monkeypatch.setattr("scan._load_config", lambda path: (
         themes_cfg if "themes" in path
         else {"price_lookback_days": 252} if "universe" in path else {}))
@@ -503,7 +497,6 @@ def test_conn_closed_on_exception(monkeypatch):
 
     monkeypatch.setattr(sys, "argv", ["scan.py", "--no-finbert"])
     monkeypatch.setattr(_prices_mod, "fetch_prices", lambda *a, **k: prices)
-    monkeypatch.setattr(scan, "fetch_prices", lambda *a, **k: prices)
     monkeypatch.setattr("scan._load_config", lambda path: (
         _make_minimal_themes_cfg() if "themes" in path
         else _make_minimal_scan_cfg() if "universe" in path else {}))

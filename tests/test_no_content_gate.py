@@ -4,6 +4,8 @@ need a session, and nothing else does.
 """
 from pathlib import Path
 
+from tests.page_source import index_source
+
 _ROOT = Path(__file__).parent.parent
 _DASH = _ROOT / "dashboard"
 
@@ -38,7 +40,7 @@ def test_account_features_still_wait_for_a_session():
 
 def test_hold_filter_is_offered_only_with_known_holdings():
     """Signed out no row can be "hold", so the chip would only empty the table."""
-    page = (_DASH / "templates" / "index.html.j2").read_text(encoding="utf-8")
+    page = index_source()
     assert 'data-filter-value="hold" aria-pressed="false" hidden>' in page
     assert "holdChip.hidden = holdings !== 'ready';" in page
 

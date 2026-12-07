@@ -6,11 +6,9 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 from src.horizons import default_horizon
-from dashboard.rows import TRAJECTORY_WORDS
 
 # The parity check must drive BOTH sides from the same horizon, or it would be
 # comparing two different strategies and calling the difference a JS bug.

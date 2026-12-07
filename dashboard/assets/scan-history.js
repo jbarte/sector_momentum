@@ -132,7 +132,7 @@
           + '<td class="stop-cell"></td>'
           + "</tr>";
 
-        // Band cut rows — same rule as applyBandBoundaries() (index.html.j2),
+        // Band cut rows — same rule as applyBandBoundaries() (board-band.js),
         // computed here instead of via that shared DOM pass: these rows
         // deliberately carry no data-rank attribute (see railClass's comment
         // above), which is exactly what that pass requires to find a row at
@@ -156,7 +156,7 @@
           }
           if (isHoldCut) {
             // Copy kept in lockstep with applyBandBoundaries()'s own call
-            // site (index.html.j2) -- see the reasoning for "HOLD BAND ENDS"
+            // site (board-band.js) -- see the reasoning for "HOLD BAND ENDS"
             // over "SELL LINE" there.
             html += window.buildBandCutRowHtml('exit', 'HOLD BAND ENDS', [
               {key: 'band_sell_note_prefix', en: 'a holding past rank'},

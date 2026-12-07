@@ -11,6 +11,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from tests.page_source import index_source
 
 _ROOT = Path(__file__).parent.parent
 _MOTION_JS = _ROOT / "dashboard" / "assets" / "motion.js"
@@ -274,11 +275,11 @@ def test_a_thumb_is_sized_by_width_not_stretched_by_scale():
 # wiring
 # ---------------------------------------------------------------------------
 
-def test_the_page_loads_motion_js_before_its_inline_scripts():
-    html = (_TPL / "index.html.j2").read_text()
+def test_the_page_loads_motion_js_before_the_board_scripts():
+    html = index_source()
     tag = "{{ asset_url('motion.js') }}"
     assert tag in html
-    assert html.index(tag) < html.index("<script>\n{% include '_tabs.js.j2' %}")
+    assert html.index(tag) < html.index("{{ asset_url('tabs.js') }}")
 
 
 # ---------------------------------------------------------------------------
@@ -404,7 +405,7 @@ def test_first_paint_fades_the_top_ten_rows_up_and_only_under_the_class():
     # comes off, and the rows must still end visible
     base = re.search(r"(?m)^tbody tr\.leaderboard-row[^{]*\{([^}]*)\}", css)
     assert not base or "opacity: 0" not in base.group(1)
-    html = (_TPL / "index.html.j2").read_text()
+    html = index_source()
     assert re.search(r'<html lang="en" class="first-paint">', html)
     assert "classList.remove('first-paint')" in html
     # the top ten rows carry their index; later rows carry none

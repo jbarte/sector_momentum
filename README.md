@@ -121,7 +121,6 @@ scripts/
 src/
   data/prices.py         # yfinance fetch (Tiingo fallback), parquet cache, cohort as-of alignment
   data/news_sentiment.py # GDELT headlines -> FinBERT polarity (info-only)
-  data/macro.py          # FRED macro context (not wired into scoring)
   signals/               # momentum, relative strength (RRG), technical
   pipeline.py            # signal-row builders (pure functions over price dicts)
   scoring.py             # cross-sectional z-scores -> level/change/composite/rank
@@ -135,7 +134,7 @@ src/
 dashboard/
   build.py               # Jinja2 + Plotly -> docs/
   templates/             # HTML/JS/CSS templates, EN/SV i18n
-  assets/                # client-side JS (auth, positions, rescore, …)
+  assets/                # client-side JS (board-*.js, auth, positions, rescore, …)
 ```
 
 ## Notes for contributors

@@ -100,7 +100,7 @@
   var _signedIn = false;
   function _afterLoad() {
     // Tell whoever is already on screen to re-render from the now-current
-    // state, matching lock()/unlock()'s own callers (index.html.j2) rather
+    // state, matching lock()/unlock()'s own callers (board-horizon.js) rather
     // than inventing a second notification shape. Guarded on `document`
     // existing, not assumed -- this file is also exercised under plain Node
     // in tests/test_book_lock.py, which stubs `window` but not `document`.

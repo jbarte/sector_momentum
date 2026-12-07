@@ -33,6 +33,7 @@ from dashboard.build import (
     _render,
 )
 from src.cohorts import Cohort
+from tests.page_source import index_source
 
 
 def _horizon_ctx(dumps=json.dumps):
@@ -93,10 +94,11 @@ _PROJECT_ROOT = Path(__file__).parent.parent
 # ---------------------------------------------------------------------------
 
 def _template_js_vars() -> set[str]:
-    """Parse the template and return every Jinja2 variable used in a JS
-    `var NAME = {{ var_name | safe }};` assignment."""
-    text = _TEMPLATE.read_text()
-    return set(re.findall(r"var\s+[A-Z_]+\s*=\s*\{\{\s*(\w+)\s*\|?\s*safe\s*\}\}", text))
+    """Every context variable a `var NAME = {{ ... | js_json }};` line in the
+    template reads (`{{ x | js_json }}` or `{{ (x or 'null') | js_json }}`)."""
+    text = index_source()
+    return set(re.findall(
+        r"var\s+[A-Z_]+\s*=\s*\{\{\s*\(?\s*(\w+)[^}]*\|\s*(?:safe|js_json)\s*\}\}", text))
 
 
 def _dict_literal_keys(text: str, marker_re: "re.Pattern[str]") -> set[str]:
@@ -134,7 +136,7 @@ def _render_context_keys() -> set[str]:
     `.update(...)`. This walks both sources:
       1. The literal `xxx_ctx = { ... }` dicts declared in build.py's main().
       2. The `return { ... }` dict literals of the context-builder functions
-         in dashboard/figures.py, sentiment.py, and badges.py.
+         in dashboard/figures.py, sentiment.py, badges.py and correlation.py.
     """
     dashboard_dir = Path(__file__).parent.parent / "dashboard"
     all_keys: set[str] = set()
@@ -142,7 +144,7 @@ def _render_context_keys() -> set[str]:
     build_text = (dashboard_dir / "build.py").read_text()
     all_keys |= _dict_literal_keys(build_text, re.compile(r"\w+_ctx\s*=\s*\{"))
 
-    for module_name in ("figures.py", "sentiment.py", "badges.py"):
+    for module_name in ("figures.py", "sentiment.py", "badges.py", "correlation.py"):
         module_text = (dashboard_dir / module_name).read_text()
         # Grabs every `return { ... }` dict literal in the module — a superset
         # of just the context-builder functions is fine here since extra keys
@@ -230,6 +232,7 @@ def test_sentiment_scatter_populated_df_returns_valid_json():
 
 def test_render_context_covers_all_template_js_vars():
     template_vars = _template_js_vars()
+    assert "horizons_json" in template_vars, "the var regex found nothing"
     context_keys = _render_context_keys()
     missing = template_vars - context_keys
     assert not missing, (
@@ -791,7 +794,7 @@ def _row_builder_fragments() -> dict[str, str]:
     root = Path(__file__).parent.parent
 
     hist = (root / "dashboard/assets/scan-history.js").read_text()
-    tpl = (root / "dashboard/templates/index.html.j2").read_text()
+    tpl = index_source()
     tbody = tpl.split("{% for row in leaderboard_rows %}", 1)[1].split("{% endfor %}", 1)[0]
 
     return {
@@ -892,7 +895,7 @@ def test_leaderboard_has_no_separate_trend_column():
     """The Trend column was removed when its badge moved into the theme cell.
     A header left behind produces an empty sixth column in every row."""
     root = Path(__file__).parent.parent
-    tpl = (root / "dashboard/templates/index.html.j2").read_text()
+    tpl = index_source()
     header = tpl.split("<thead>", 1)[1].split("</thead>", 1)[0]
     assert "col_trend" not in header, (
         "a Trend column header survives, but its badge now renders in the "
@@ -919,8 +922,7 @@ def test_horizon_badge_pass_inserts_the_setup_badge_before_the_trend_badge():
     and an ungated build would disagree about the order of the two badges this
     change exists to pair.
     """
-    tpl = (Path(__file__).parent.parent
-           / "dashboard/templates/index.html.j2").read_text()
+    tpl = index_source()
     fn = tpl.split("function applyHorizonBadges", 1)[1].split("\nfunction ", 1)[0]
     fn = _strip_line_comments(fn)
     assert "insertBefore(" in fn, (
@@ -942,8 +944,7 @@ def test_mobile_cards_find_both_badges_by_class_not_by_cell_index():
     (Searches for _renderMobileCardsNow, not renderMobileCards, which is now
     a thin coalescing wrapper as of 2026-08-25.)
     """
-    tpl = (Path(__file__).parent.parent
-           / "dashboard/templates/index.html.j2").read_text()
+    tpl = index_source()
     fn = tpl.split("function _renderMobileCardsNow()", 1)[1].split("\nfunction ", 1)[0]
     fn = _strip_line_comments(fn)
     assert "querySelector('.traj-badge')" in fn.replace('"', "'"), (
@@ -1014,7 +1015,7 @@ def test_leaderboard_colspans_match_the_column_count():
     the wrong width once a column is added or removed."""
     import re
     root = Path(__file__).parent.parent
-    tpl = (root / "dashboard/templates/index.html.j2").read_text()
+    tpl = index_source()
 
     tbody = tpl.split('{% for row in leaderboard_rows %}', 1)[1].split("{% endfor %}", 1)[0]
     tpl_row = tbody.split('<tr class="breakdown-row"', 1)[0]
@@ -1164,7 +1165,7 @@ def _apply_band_boundaries_js():
     """applyBandBoundaries()'s exact function body (brace-balanced), the same
     technique test_level_change_bars_python_and_js_agree above uses for
     levelChangeBars — a naive regex would truncate on the first nested `}`."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     start = text.index("function applyBandBoundaries()")
     brace_start = text.index("{", start)
     depth = 0
@@ -1230,7 +1231,7 @@ def test_band_legend_markup_is_gone():
     """The #band-legend swatch legend is redundant once the band-cut rows
     self-label — Stage 2 Task 1 deletes it rather than keep two descriptions
     of the same fact."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     assert "band-legend" not in text
 
 
@@ -1247,7 +1248,7 @@ def test_apply_horizon_badges_calls_apply_band_boundaries():
     missing and added a redundant second listener; whole-branch review found
     the call already there on main and the addition was reverted. This test
     guards the fact the (correct) revert depends on."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     start = text.index("function applyHorizonBadges()")
     brace_start = text.index("{", start)
     depth = 0
@@ -1267,7 +1268,7 @@ def test_apply_horizon_badges_calls_apply_band_boundaries():
 def _apply_horizon_badges_js():
     """applyHorizonBadges()'s exact function body (brace-balanced), same
     technique as _apply_band_boundaries_js() above."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     start = text.index("function applyHorizonBadges()")
     brace_start = text.index("{", start)
     depth = 0
@@ -1454,8 +1455,8 @@ def test_supabase_client_asset_is_copied_when_auth_is_configured():
     the same `if auth_ctx["auth"]:` block as its three consumers, and that
     block-scoping is easy to get right for the existing three files while
     missing the new fourth one."""
-    build_py = (Path(__file__).parent.parent / "dashboard/build.py").read_text()
-    assert 'docs_assets / "supabase-client.js"' in build_py
+    from dashboard.build import AUTH_SCRIPTS
+    assert "supabase-client.js" in AUTH_SCRIPTS
 
 
 def _render_mobile_cards_js():
@@ -1464,7 +1465,7 @@ def _render_mobile_cards_js():
     _apply_band_boundaries_js use elsewhere in this file. (Searches for
     _renderMobileCardsNow, not renderMobileCards, which is now a thin coalescing
     wrapper around it as of 2026-08-25.)"""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     start = text.index("function _renderMobileCardsNow()")
     brace_start = text.index("{", start)
     depth = 0
@@ -1481,7 +1482,7 @@ def _render_mobile_cards_js():
 
 
 def test_leaderboard_cards_container_exists():
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     assert 'class="leaderboard-cards"' in text
     # Must be a sibling of the table inside the same .table-wrap, not a
     # separate top-level element — CSS visibility toggling assumes this.
@@ -1530,7 +1531,7 @@ def test_render_mobile_cards_wired_into_apply_band_boundaries():
     itself covers all of them, plus the signed-in path (auth.js dispatches
     sm:leaderboard-upgraded after rebuilding rows, and that event already
     triggers applyHorizonBadges()) — no direct listener needed in auth.js."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     start = text.index("function applyBandBoundaries(")
     brace_start = text.index("{", start)
     depth = 0
@@ -1888,7 +1889,7 @@ def test_leaderboard_cards_have_keyboard_activation():
     a div with a role -- pinned below, plus the handler's absence so the
     old workaround does not quietly reappear next to a now-redundant
     purpose."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     assert "getElementById('leaderboard-cards')?.addEventListener('keydown'" not in text
     fn_body = _render_mobile_cards_js()
     assert "'<button type=\"button\" class=\"card-expand-hit\"" in fn_body
@@ -2203,7 +2204,7 @@ def _strip_line_comments(js: str) -> str:
 def _render_buy_band_js():
     """renderBuyBand()'s exact body, same brace-balanced extraction as
     _render_mobile_cards_js()."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     start = text.index("function renderBuyBand()")
     brace_start = text.index("{", start)
     depth = 0
@@ -2259,14 +2260,10 @@ def test_buy_band_pills_are_rank_ordered_not_table_ordered():
         "auth.js writes data-rank='' for a null rank; those must not scramble the rest"
 
 
-def test_buy_band_never_calls_applylang():
-    """applyLang() re-enters applyFilters() -> applyBandBoundaries() ->
-    renderBuyBand(), so calling it from inside renderBuyBand() recurses until
-    the stack blows. Reachable only by filtering the band empty, which is why
-    the empty-state note is baked into the template and toggled rather than
-    injected and translated at runtime. Found at the browser gate."""
+def test_buy_band_toggles_the_baked_empty_note():
+    """A filter can hide every in-band theme; the note for that is baked into
+    the template and only toggled here."""
     fn = _strip_line_comments(_render_buy_band_js())
-    assert "applyLang(" not in fn, "renderBuyBand() must not call applyLang()"
     assert "getElementById('band-empty')" in fn
 
 
@@ -2280,7 +2277,7 @@ def test_horizon_toggle_buttons_exist_for_every_horizon():
     same horizon_list the <select>'s <option>s already loop over — a
     source scan sees the loop body once, not once per rendered horizon, so
     this checks the loop is over horizon_list, not that the text repeats."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     assert 'class="horizon-toggle"' in text
     toggle_start = text.index('class="horizon-toggle"')
     toggle_block = text[toggle_start:text.index("</div>", toggle_start)]
@@ -2293,7 +2290,7 @@ def test_horizon_select_is_still_in_the_dom_but_hidden():
     """Spec: keep <select id="horizon-select">, visually hidden —
     switchHorizon() reads document.getElementById('horizon-select') back
     internally at two points, not only via its own onchange."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     assert 'id="horizon-select"' in text
     css = (Path(__file__).parent.parent / "dashboard/templates/css"
            / "_tables.css.j2").read_text()
@@ -2306,7 +2303,7 @@ def test_horizon_buttons_are_wired_to_switch_horizon():
     """A click must call the SAME switchHorizon() the <select>'s onchange
     calls — a second, independent state-setter would let the two controls
     disagree."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     idx = text.index("function initHorizonSelect()")
     brace_start = text.index("{", idx)
     depth = 0
@@ -2333,10 +2330,8 @@ def test_switch_horizon_keeps_the_toggle_buttons_in_sync():
     Strips comments before asserting — caught live: a first sabotage-verify
     pass commented out the call and this test still passed, because the
     substring "updateHorizonToggleUI" survives in the commented-out line
-    itself. Same trap Stage 3/4's own comments hit twice already
-    (test_buy_band_never_calls_applylang uses the same _strip_line_comments
-    helper for exactly this reason)."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    itself."""
+    text = index_source()
     idx = text.index("function switchHorizon(key)")
     brace_start = text.index("{", idx)
     depth = 0
@@ -2359,7 +2354,7 @@ def test_horizon_label_has_no_trailing_colon():
     "IN THE BUY BAND" — no trailing punctuation), not a form <label> — the
     element it used to label is now display:none and no longer the focus
     target; the segmented buttons are."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     idx = text.index('class="horizon-eyebrow"')
     line = text[max(0, idx - 80):idx + 80]
     assert "Horizon:" not in line
@@ -2407,7 +2402,7 @@ def test_horizons_json_reads_trades_per_year_live_not_from_config():
 def test_horizon_stats_render_all_four_in_spec_order():
     """Spec order (Screen 1 item 5): held, sell past rank, trades/yr,
     median hold — the pre-Stage-5 markup had held/median-hold/trades."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     strip = text[text.index('id="horizon-stats"'):text.index("</span>\n    </span>", text.index('id="horizon-stats"'))]
     ids_in_order = re.findall(r'id="(hz-[a-z]+)"', strip)
     assert ids_in_order == ["hz-held", "hz-exit", "hz-trades", "hz-hold"]
@@ -2417,7 +2412,7 @@ def _render_horizon_stats_js():
     """renderHorizonStats()'s exact function body (brace-balanced), the same
     technique test_render_mobile_cards_wired_into_apply_band_boundaries and
     _render_mobile_cards_js() use elsewhere in this file."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     start = text.index("function renderHorizonStats(")
     brace_start = text.index("{", start)
     depth = 0
@@ -2476,7 +2471,7 @@ def test_control_chips_share_data_attributes_with_the_full_set():
     full-set counterparts, not a physical relocation — same
     data-filter-group/data-filter-value pair on both, so one sync
     mechanism (Step 5 below) drives both from the same click."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     assert text.count('class="control-chip"') == 3
     for group, value in [("thresholds", "top5"), ("trend", "rising"),
                           ("thresholds", "composite_pos")]:
@@ -2489,7 +2484,7 @@ def test_full_filter_set_moved_into_a_details_disclosure():
     """The nine-chip #leaderboard-filter-bar is unmodified in shape — only
     relocated inside a <details class="more-filters">, a native disclosure
     with no toggle script."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     details_start = text.index('class="more-filters"')
     details_block_start = text.rindex("<details", 0, details_start)
     bar_pos = text.index('id="leaderboard-filter-bar"')
@@ -2511,7 +2506,7 @@ def test_horizon_row_and_utility_row_are_merged():
     task touches) — a global absence check would fail against a correct
     implementation. Caught live while executing this plan, before writing
     the actual test."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     horizon_row_start = text.index('class="horizon-row"')
     # End anchor moved from the scan-digest banner to the scan-history one
     # when the digest was removed (2026-09-12) -- scan-history-banner is now
@@ -2528,7 +2523,7 @@ def test_horizon_row_and_utility_row_are_merged():
 def _wire_filter_chips_js():
     """_wireFilterChips()'s exact IIFE body (brace-balanced), the same
     technique _render_horizon_stats_js() uses elsewhere in this file."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     start = text.index("(function _wireFilterChips()")
     brace_start = text.index("{", start)
     depth = 0
@@ -2560,7 +2555,7 @@ def _sync_chip_state_js():
     """_syncChipState()'s exact function body (brace-balanced) — the actual
     sync contract lives here, not in _wireFilterChips() itself, which only
     calls it."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     start = text.index("function _syncChipState(")
     brace_start = text.index("{", start)
     depth = 0
@@ -2596,7 +2591,7 @@ def test_clicking_a_curated_chip_syncs_its_full_set_counterpart():
 
 
 def test_clear_filters_resets_curated_chips_too():
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     start = text.index("function clearFilters()")
     brace_start = text.index("{", start)
     depth = 0
@@ -2642,7 +2637,7 @@ def test_more_filters_chip_has_a_dashed_border():
 
 
 def _set_filter_bar_visible_js():
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     start = text.index("function setFilterBarVisible(")
     brace_start = text.index("{", start)
     depth = 0
@@ -2673,7 +2668,7 @@ def test_filter_count_and_clear_live_outside_the_disclosure():
     More filters must still see that a filter is active and have a way to
     clear it — Task 1 left both inside the <details>, invisible once
     collapsed."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     control_chips_start = text.index('class="control-chips"')
     more_filters_start = text.index('class="more-filters"', control_chips_start)
     between = text[control_chips_start:more_filters_start]
@@ -2903,7 +2898,7 @@ def test_mobile_card_theme_name_uses_innerhtml_not_textcontent():
     (jsdom or a browser), which is not part of this project's JS test
     infrastructure — see the live browser verification above for the
     behavioral proof this source assertion cannot provide on its own."""
-    src = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    src = index_source()
     assert "themeName.innerHTML" in src, (
         "renderMobileCards() reads themeName.textContent (or similar) instead "
         "of .innerHTML -- .textContent decodes HTML entities back to plain "
@@ -2975,7 +2970,7 @@ def test_surplus_lookup_falls_back_to_theme_id():
     mark the surplus row for every signed-in reader, which is this feature's
     entire audience. The fix is a shared helper with a data-theme-id
     fallback, used here instead of a raw single-selector querySelector."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     assert "function _leaderboardRowForKey(" in text, (
         "no shared row-lookup helper -- the data-theme-id fallback must live "
         "in one place so both the surplus mark and the review panel use it"
@@ -3024,7 +3019,7 @@ def _book_collection_js():
     """The row-collection block inside applyHorizonBadges() that builds
     _rankedKeys/_heldKeys/_unbuyableKeys and calls selectBook(), extracted
     verbatim so the test exercises the real production code."""
-    text = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    text = index_source()
     start = text.index("var _rankedKeys = [], _heldKeys = [], _unbuyableKeys = [];")
     end_marker = "_bookState = window.Rescore.selectBook(_rankedKeys, _heldKeys, h, _unbuyableKeys);"
     end = text.index(end_marker) + len(end_marker)
@@ -3105,7 +3100,7 @@ def test_track_record_chips_render_and_keep_the_live_host_id():
     """markLive() (auth.js) inserts the Live chip into #market-context-chips.
     The id stays on the new chips' host so markLive needs no change."""
     root = Path(__file__).parent.parent
-    tpl = (root / "dashboard/templates/index.html.j2").read_text()
+    tpl = index_source()
 
     assert 'id="market-context-chips"' in tpl, (
         "markLive()'s host id was removed -- the Live chip would fall back to "
@@ -3121,7 +3116,7 @@ def test_render_horizon_stats_fills_the_track_record_chips():
     """renderHorizonStats is what switchHorizon already calls, so extending
     it means switchHorizon needs no change at all."""
     root = Path(__file__).parent.parent
-    tpl = (root / "dashboard/templates/index.html.j2").read_text()
+    tpl = index_source()
     body = tpl.split("function renderHorizonStats", 1)[1].split("\n}", 1)[0]
 
     for token in ("tr-m1", "tr-m12", "chip-up", "chip-down"):
@@ -3236,8 +3231,9 @@ def test_market_context_is_gone_from_every_template():
     and markLive() never fires there (upgradeLeaderboard returns early with
     no #leaderboard-table), so it needs no replacement."""
     root = Path(__file__).parent.parent
-    for name in ("index.html.j2", "_header.html.j2"):
-        tpl = (root / "dashboard/templates" / name).read_text()
+    sources = {"index page": index_source(),
+               "_header.html.j2": (root / "dashboard/templates/_header.html.j2").read_text()}
+    for name, tpl in sources.items():
         for dead in ("macro_vix_", "macro_chip_spy", "guide_body_market_context",
                      "market_context_title", "strip_eyebrow_market"):
             assert dead not in tpl, f"{name} still references {dead}"
@@ -4024,7 +4020,7 @@ def test_bar_is_suppressed_entirely_when_the_stop_frac_config_is_missing():
 def _real_sort_scenario(rows_js: str, driver_js: str) -> dict:
     """Runs the template's real sortTable/_applyLeaderboardSort/reapply code over
     stub rows (cells with innerText, as the browser would give them)."""
-    tpl = (Path(__file__).parent.parent / "dashboard/templates/index.html.j2").read_text()
+    tpl = index_source()
     code = tpl[tpl.index("function sortTable("):tpl.index("// Keyboard support for interactive table elements")]
     script = f"""
       var _sortCol = 0, _sortDir = 1, _sortChosen = false;

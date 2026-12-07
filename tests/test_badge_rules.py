@@ -11,6 +11,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from tests.page_source import index_source
 
 _PROJECT_ROOT = Path(__file__).parent.parent
 _TPL_DIR = _PROJECT_ROOT / "dashboard" / "templates"
@@ -84,7 +85,8 @@ def test_only_the_badge_pass_writes_badge_markup():
     """Four code paths used to emit their own badge span and had already drifted.
     Everything else must delegate rather than grow another copy."""
     for path in sorted((_PROJECT_ROOT / "dashboard" / "assets").glob("*.js")):
-        if path.name.endswith(".min.js"):
+        # board-band.js holds applyHorizonBadges() itself.
+        if path.name.endswith(".min.js") or path.name == "board-band.js":
             continue
         assert not re.search(r"""(class=\\?["']|className\s*=\s*["'])setup-badge""", path.read_text()), \
             f"{path.name} renders its own badge again — use applyHorizonBadges()"
@@ -172,7 +174,7 @@ def test_badge_pass_carries_the_suffix_on_a_dedicated_attribute():
     `data-suffix` is set when there is a suffix and explicitly cleared when
     there isn't, rather than left to whatever the last render wrote. Only
     verifiable in a browser, so this pins the source shape instead."""
-    tpl = (_TPL_DIR / "index.html.j2").read_text()
+    tpl = index_source()
     body = tpl[tpl.index("function applyHorizonBadges()"):]
     body = body[:body.index("\n}")]
     assert "badge.textContent = BADGE_TEXT_EN[kind] + suffix;" in body

@@ -128,7 +128,6 @@ def test_write_results_skips_a_theme_track_that_produced_nothing(tmp_path):
 def test_dashboard_context_surfaces_the_theme_track(tmp_path):
     """The wiring this change exists for: a THEME track in summary.json must
     reach BACKTEST_DATA, which the template keys by region."""
-    import json
     from dashboard.build import _build_backtest_context
 
     track = engine.run_theme_track(_themes_cfg(), _prices(), top_n=2, buffer_frac=0.28)

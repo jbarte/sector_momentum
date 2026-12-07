@@ -438,7 +438,7 @@ def _build_drilldown_data(history_df) -> tuple[dict, list[str]]:
                 yaxis="y2" if on_rank else "y",
                 line=dict(color=_SCORE_SIGNAL_COLORS.get(signal, "#8F8568"),
                           dash="dot" if on_rank else "solid"),
-                hovertemplate=(f"<b>Rank</b><br>Date: %{{x}}<br>Rank: %{{y:.0f}}<extra></extra>"
+                hovertemplate=("<b>Rank</b><br>Date: %{x}<br>Rank: %{y:.0f}<extra></extra>"
                                if on_rank else
                                f"<b>{signal}</b><br>Date: %{{x}}<br>Value: %{{y:.3f}}<extra></extra>"),
             ))
@@ -465,7 +465,6 @@ def _build_drilldown_data(history_df) -> tuple[dict, list[str]]:
 
 def _build_movers_figure(history_df) -> str:
     """Bar chart of delta_rank for the most recent scan, sorted."""
-    import pandas as pd
 
     if history_df.empty or len(history_df["scan_id"].unique()) < 2:
         fig = go.Figure()
@@ -743,7 +742,7 @@ def _live_horizon_stats(backtests_dir: str, today: date | None = None) -> dict[s
     loads above: that function pre-formats these same numbers into display
     strings for the Backtest tab's server-rendered table (e.g. "21" or
     "—"), while the horizon-selector chip's client-side JS
-    (renderHorizonStats() in index.html.j2) needs raw numbers to do its own
+    (renderHorizonStats() in dashboard/assets/board-horizon.js) needs raw numbers to do its own
     Math.round(). Two different shaping needs, one small cheap file read
     each -- not worth entangling into one shared function with two output
     modes.

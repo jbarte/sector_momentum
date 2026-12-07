@@ -267,7 +267,6 @@ def test_scan_scores_every_theme_as_of_one_date(monkeypatch):
         themes_cfg if "themes" in path
         else {"price_lookback_days": 252} if "universe" in path
         else {}))
-    monkeypatch.setattr(scan, "fetch_prices", lambda *a, **k: dict(prices))
     monkeypatch.setattr(_prices_mod, "fetch_prices", lambda *a, **k: dict(prices))
     monkeypatch.setattr(scan, "build_theme_signals_rows", _capture)
 
@@ -307,7 +306,6 @@ def test_scan_aborts_when_nothing_survives_alignment(monkeypatch):
         {"benchmark": "BENCH", "themes": {"Alpha": {"ticker": "AAA"}}} if "themes" in path
         else {"price_lookback_days": 252} if "universe" in path
         else {}))
-    monkeypatch.setattr(scan, "fetch_prices", lambda *a, **k: {"AAA": pd.DataFrame()})
     monkeypatch.setattr(_prices_mod, "fetch_prices", lambda *a, **k: {"AAA": pd.DataFrame()})
 
     assert scan.run(scan._parse_args()) == 1

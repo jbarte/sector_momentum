@@ -113,6 +113,23 @@ SUPABASE_JS_CDN = (
 SUPABASE_JS_SHA256 = "61010a711aa585660cc5132babd6da57fd89a973b845412c8916f8573a455c2b"
 _ASSETS_DIR = Path(__file__).parent / "assets"
 
+# The index page's board code, in the order index.html.j2 loads it. Classic
+# scripts sharing globals: each file's top-level code may use only what the
+# files before it define.
+BOARD_SCRIPTS = (
+    "tabs.js", "board-state.js", "board-cards.js", "board-band.js",
+    "board-horizon.js", "board-charts.js", "board-table.js",
+)
+PUBLIC_SCRIPTS = (
+    "plotly.min.js", "theme.js", "rescore.js", "motion.js",
+    "scan-history.js", "beginner-deck.js", *BOARD_SCRIPTS,
+)
+# Shipped only when auth is configured: sign-in, positions and their helpers.
+AUTH_SCRIPTS = (
+    "supabase.min.js", "supabase-client.js", "auth.js", "positions.js",
+    "stops.js", "book-lock.js", "alert-prefs.js",
+)
+
 
 def _sha256(data: bytes) -> str:
     import hashlib
@@ -304,6 +321,18 @@ def _copy_fonts(docs_assets: Path, assets_dir: Path | None = None) -> None:
     dest.mkdir(parents=True)
     for f in files:
         shutil.copy2(f, dest / f.name)
+
+
+def _copy_scripts(docs_assets: Path, names, assets_dir: Path | None = None) -> None:
+    """Copy the named scripts into assets/. A name with no source file is
+    skipped: supabase.min.js is fetched, not committed, so a local build
+    without network still runs. tests/test_build_assets.py pins that every
+    other listed script exists and that every script a template loads is listed.
+    """
+    src = Path(assets_dir) if assets_dir is not None else _ASSETS_DIR
+    for name in names:
+        if (src / name).exists():
+            shutil.copy2(src / name, docs_assets / name)
 
 
 def _asset_versions(assets_dir: Path, names) -> dict[str, str]:
@@ -542,52 +571,12 @@ def main() -> None:
 
     conn.close()
 
-    # 4. Copy plotly.min.js into docs/assets/ so GitHub Pages can serve it
-    import shutil
+    # 4. Copy the static assets into docs/assets/ so GitHub Pages can serve them.
     docs_assets = out_dir / "assets"
     docs_assets.mkdir(exist_ok=True)
-    plotly_src = _ASSETS_DIR / "plotly.min.js"
-    if plotly_src.exists():
-        shutil.copy2(plotly_src, docs_assets / "plotly.min.js")
-    theme_src = _ASSETS_DIR / "theme.js"
-    if theme_src.exists():
-        shutil.copy2(theme_src, docs_assets / "theme.js")
     _copy_site_icons(docs_assets, out_dir)
     _copy_fonts(docs_assets)
-    rescore_src = _ASSETS_DIR / "rescore.js"
-    if rescore_src.exists():
-        shutil.copy2(rescore_src, docs_assets / "rescore.js")
-    motion_src = _ASSETS_DIR / "motion.js"
-    if motion_src.exists():
-        shutil.copy2(motion_src, docs_assets / "motion.js")
-    scan_hist_src = _ASSETS_DIR / "scan-history.js"
-    if scan_hist_src.exists():
-        shutil.copy2(scan_hist_src, docs_assets / "scan-history.js")
-    beginner_deck_src = _ASSETS_DIR / "beginner-deck.js"
-    if beginner_deck_src.exists():
-        shutil.copy2(beginner_deck_src, docs_assets / "beginner-deck.js")
-    if auth_ctx["auth"]:
-        supabase_client_src = _ASSETS_DIR / "supabase-client.js"
-        if supabase_client_src.exists():
-            shutil.copy2(supabase_client_src, docs_assets / "supabase-client.js")
-        auth_src = _ASSETS_DIR / "auth.js"
-        if auth_src.exists():
-            shutil.copy2(auth_src, docs_assets / "auth.js")
-        positions_src = _ASSETS_DIR / "positions.js"
-        if positions_src.exists():
-            shutil.copy2(positions_src, docs_assets / "positions.js")
-        stops_src = _ASSETS_DIR / "stops.js"
-        if stops_src.exists():
-            shutil.copy2(stops_src, docs_assets / "stops.js")
-        book_lock_src = _ASSETS_DIR / "book-lock.js"
-        if book_lock_src.exists():
-            shutil.copy2(book_lock_src, docs_assets / "book-lock.js")
-        alert_prefs_src = _ASSETS_DIR / "alert-prefs.js"
-        if alert_prefs_src.exists():
-            shutil.copy2(alert_prefs_src, docs_assets / "alert-prefs.js")
-        supabase_src = _ASSETS_DIR / "supabase.min.js"
-        if supabase_src.exists():
-            shutil.copy2(supabase_src, docs_assets / "supabase.min.js")
+    _copy_scripts(docs_assets, PUBLIC_SCRIPTS + (AUTH_SCRIPTS if auth_ctx["auth"] else ()))
     # Hash whatever actually landed in docs/assets/ — derived from the
     # directory rather than a hardcoded name list, so it can never drift out
     # of step with the copy block above.

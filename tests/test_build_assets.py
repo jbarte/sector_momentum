@@ -50,18 +50,17 @@ def _referenced_assets() -> set[str]:
 
 
 def _copied_assets() -> set[str]:
-    """Every asset filename `build.py`'s copy block writes into
-    `docs/assets/` — parsed from its `shutil.copy2(..., docs_assets / "X")`
-    call sites, regardless of what condition (if any) gates each one. The
-    theme.js bug was "copied under no condition at all", not "copied under
-    the wrong condition" — this test targets that simpler, actually-occurred
-    failure mode.
+    """Every asset filename `build.py` writes into `docs/assets/`: the names in
+    PUBLIC_SCRIPTS and AUTH_SCRIPTS. The theme.js bug was "copied under no
+    condition at all"; test_main_copies_both_script_lists pins that main()
+    actually copies those lists.
 
     The fonts are the one folder copied by glob (`_copy_fonts(docs_assets)`,
     every *.woff2 in dashboard/assets/fonts/), so they count as copied when
     that call is present and the file exists in source."""
+    from dashboard.build import AUTH_SCRIPTS, PUBLIC_SCRIPTS
     text = _BUILD_PY.read_text()
-    copied = set(re.findall(r'docs_assets\s*/\s*"([^"]+)"', text))
+    copied = set(PUBLIC_SCRIPTS) | set(AUTH_SCRIPTS)
     if re.search(r"^\s*_copy_fonts\(docs_assets\)", text, re.M):
         fonts = _PROJECT_ROOT / "dashboard" / "assets" / "fonts"
         copied |= {f"fonts/{p.name}" for p in fonts.glob("*.woff2")}
@@ -75,8 +74,8 @@ def test_every_referenced_asset_is_copied_by_build_py():
     assert not missing, (
         f"{sorted(missing)} referenced by a <script src=\"assets/…\"> tag but "
         f"never copied into docs/assets/ by dashboard/build.py — the page will "
-        f"404 on this script in a real build. Add a shutil.copy2(...) line "
-        f"for it, mirroring the existing entries."
+        f"404 on this script in a real build. Add it to PUBLIC_SCRIPTS (or "
+        f"AUTH_SCRIPTS, if only signed-in builds load it)."
     )
 
 
@@ -252,3 +251,42 @@ def test_asset_version_skips_files_that_do_not_exist(tmp_path):
     assets = tmp_path / "assets"
     assets.mkdir()
     assert _asset_versions(assets, ["missing.js"]) == {}
+
+
+def test_main_copies_both_script_lists():
+    """The lists only matter if main() copies them, the auth list only when
+    auth is configured."""
+    text = _BUILD_PY.read_text()
+    assert re.search(
+        r"_copy_scripts\(docs_assets, PUBLIC_SCRIPTS \+ \(AUTH_SCRIPTS if auth_ctx\[\"auth\"\] else \(\)\)\)",
+        text), "main() no longer copies PUBLIC_SCRIPTS / AUTH_SCRIPTS"
+
+
+def test_every_listed_script_exists_in_source():
+    """_copy_scripts skips a missing file, so a rename in source would ship a
+    page that 404s the script. The two vendor bundles are the exception: the
+    build fetches them from their CDNs (gitignored), so a fresh checkout such
+    as CI's does not have them."""
+    from dashboard.build import AUTH_SCRIPTS, PUBLIC_SCRIPTS
+    assets = _PROJECT_ROOT / "dashboard" / "assets"
+    fetched = {"plotly.min.js", "supabase.min.js"}
+    missing = [n for n in PUBLIC_SCRIPTS + AUTH_SCRIPTS
+               if n not in fetched and not (assets / n).is_file()]
+    assert not missing, f"listed in build.py but not in dashboard/assets/: {missing}"
+
+
+def test_the_index_page_loads_the_board_scripts_in_build_order():
+    """BOARD_SCRIPTS is the one list of the board's files: build.py copies it
+    and the page must load exactly it, in its order, since each file's
+    top-level code may use only what the files before it define. The inline
+    build-time data comes first, and scan-history.js (which calls into the
+    board) after."""
+    from dashboard.build import BOARD_SCRIPTS
+    page = (_TPL_DIR / "index.html.j2").read_text()
+    loaded = [n for n in re.findall(r"asset_url\('([^']+)'\)", page) if n in BOARD_SCRIPTS]
+    assert loaded == list(BOARD_SCRIPTS)
+    first = page.index(f"asset_url('{BOARD_SCRIPTS[0]}')")
+    last = page.index(f"asset_url('{BOARD_SCRIPTS[-1]}')")
+    assert page.index("var HORIZON_DEFAULT =") < first
+    assert page.index("var COHORT_CHARTS =") < first
+    assert page.index("asset_url('scan-history.js')") > last

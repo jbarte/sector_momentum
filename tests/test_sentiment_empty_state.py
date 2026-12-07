@@ -20,10 +20,8 @@ display:none above the mobile breakpoint, and the lag banner is index-only. So
 the copy could say "the snapshot shown here" while the page never said which
 snapshot that was.
 """
-import re
 from pathlib import Path
 
-import pytest
 from jinja2 import Environment, FileSystemLoader
 from dashboard.build import register_asset_url
 

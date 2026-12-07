@@ -18,7 +18,8 @@ from dashboard.figures import (
     _build_rrg_figure, _build_sentiment_scatter_figure, _build_movers_figure,
     _build_history_figure, _build_drilldown_data, _build_backtest_figures,
 )
-from dashboard.correlation import _build_heatmap_figure, _order_labels
+from dashboard.correlation import _build_heatmap_figure
+from tests.page_source import index_source
 
 _INIT = _PROJECT_ROOT / "dashboard" / "templates" / "_theme_init.html.j2"
 
@@ -614,7 +615,6 @@ def test_illustrations_have_no_hardcoded_fill_or_stroke():
         assert not hits, f"{path.name} has hardcoded fill/stroke: {hits}"
 
 
-_INDEX_TPL = _PROJECT_ROOT / "dashboard" / "templates" / "index.html.j2"
 _SENTIMENT_TPL = _PROJECT_ROOT / "dashboard" / "templates" / "sentiment.html.j2"
 
 
@@ -623,10 +623,10 @@ def test_no_bare_plotly_newplot_outside_smplot():
     into one pass (2026-08-10). Seven independent Plotly.newPlot call sites
     are the same shape — this test is what stops an eighth chart, or a
     forgotten call site, from silently skipping the theme."""
-    for path in (_INDEX_TPL, _SENTIMENT_TPL):
-        text = path.read_text()
+    for name, text in (("index page", index_source()),
+                       (_SENTIMENT_TPL.name, _SENTIMENT_TPL.read_text())):
         assert "Plotly.newPlot" not in text, (
-            f"{path.name} calls Plotly.newPlot directly — use SMTheme.smPlot instead"
+            f"{name} calls Plotly.newPlot directly — use SMTheme.smPlot instead"
         )
 
 

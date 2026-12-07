@@ -14,6 +14,8 @@ feature without any error:
 import re
 from pathlib import Path
 
+from tests.page_source import index_source
+
 _TPL = Path(__file__).parent.parent / "dashboard" / "templates"
 _CSS = _TPL / "css"
 
@@ -61,7 +63,7 @@ def test_only_the_leaderboards_wrapper_is_released():
 
 
 def test_a_sentinel_sits_directly_before_the_leaderboard_table():
-    html = (_TPL / "index.html.j2").read_text()
+    html = index_source()
     assert re.search(
         r'<div class="sticky-sentinel" aria-hidden="true"></div>\s*'
         r'<div class="table-wrap">\s*<table id="leaderboard-table"',
@@ -70,7 +72,7 @@ def test_a_sentinel_sits_directly_before_the_leaderboard_table():
 
 
 def test_the_stuck_hairline_follows_an_intersection_observer_on_the_sentinel():
-    html = (_TPL / "index.html.j2").read_text()
+    html = index_source()
     assert "IntersectionObserver" in html
     assert re.search(r"toggleAttribute\('data-stuck',\s*!", html)
     assert "#leaderboard-table[data-stuck] thead th" in _wide_css()

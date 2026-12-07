@@ -3,7 +3,7 @@ import pandas as pd
 import sys
 sys.path.insert(0, '.')
 
-from src.scoring import zscore_cross_section, compute_level_score, compute_change_score, compute_composite, rank_sectors, score_all
+from src.scoring import zscore_cross_section, rank_sectors, score_all
 
 # Build a synthetic signals DataFrame (11 sectors)
 np.random.seed(42)

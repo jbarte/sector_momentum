@@ -13,6 +13,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from tests.page_source import index_source
 
 _ROOT = Path(__file__).parent.parent
 _MIGRATION = _ROOT / "scripts/book_locks_migration.sql"
@@ -414,7 +415,7 @@ def test_blocked_click_has_a_visible_channel_not_just_hover_title():
 def test_panel_has_a_lock_checkbox_and_an_override():
     panel = (_ROOT / "dashboard/templates/_review_panel.html.j2").read_text()
     assert 'id="rp-lock"' in panel, "no lock control in the review panel"
-    tpl = (_ROOT / "dashboard/templates/index.html.j2").read_text()
+    tpl = index_source()
     assert "SMBookLock.unlock" in tpl, (
         "no override path -- a lock with no escape can leave the board unable "
         "to record a real trade"
@@ -434,7 +435,7 @@ def test_done_auto_locks_until_the_next_review():
     # falls well short of the second, so a regression that dropped the Done
     # handler's own call while leaving the checkbox's intact would still
     # fail this test.
-    tpl = (_ROOT / "dashboard/templates/index.html.j2").read_text()
+    tpl = index_source()
     done = tpl[tpl.rindex("review-done-btn"):]
     assert "SMBookLock.lock" in done[:800], (
         "ticking Done does not re-lock the book, so the cycle does not close"
