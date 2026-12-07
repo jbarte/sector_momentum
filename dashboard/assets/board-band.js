@@ -22,7 +22,7 @@ function renderBuyBand() {
       rank: parseFloat(tr.dataset.rank),
       badge: rankBadge ? rankBadge.textContent : '',
       // .innerHTML, not .textContent — same read-projection bug as
-      // renderMobileCards() above, and the same fix: .textContent decodes
+      // renderMobileCards() (board-cards.js), and the same fix: .textContent decodes
       // entities back to plain text, which `html += ... + b.name + ...`
       // below then reinjects unescaped via host.innerHTML = html, undoing
       // the table builder's own escaping. Found alongside it in the same
@@ -374,9 +374,9 @@ function applyHorizonBadges() {
     }
   });
 
-  // applyFilters() (below) ends with its own applyBandBoundaries() call
-  // (guarded only on that function existing, which it always does here --
-  // both are declared in this same script block), so calling it here too
+  // applyFilters() (board-table.js) ends with its own applyBandBoundaries()
+  // call (guarded only on that function existing, which it always does once
+  // the page has loaded), so calling it here too
   // would run applyBandBoundaries()'s cut-row recompute and renderBuyBand()
   // TWICE in the same tick for no benefit. Call it directly only in the
   // fallback branch, where applyFilters() itself is unavailable and nothing

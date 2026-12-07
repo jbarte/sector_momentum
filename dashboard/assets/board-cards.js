@@ -4,11 +4,11 @@
 // third independently-built row format (alongside dashboard/rows.py and
 // scan-history.js). It reads whatever
 // .leaderboard-row / .band-cut-row elements currently exist in the table
-// (already correctly sorted, filtered, banded, and badged by the functions
-// below) and rebuilds .leaderboard-cards to match — so cards stay in sync
+// (already correctly sorted, filtered, banded, and badged by board-band.js and
+// board-table.js) and rebuilds .leaderboard-cards to match — so cards stay in sync
 // with every table interaction with no card-specific reimplementation of
 // sorting, filtering, band cuts, or badges. Called from applyBandBoundaries()
-// below (which itself is already called by sortTable(), applyFilters(), and
+// (which itself is already called by sortTable(), applyFilters(), and
 // applyHorizonBadges() — verified, not assumed, before writing this) and
 // directly from scan-history.js's showScan(), the one path that genuinely
 // bypasses applyBandBoundaries() entirely (its rows carry no data-rank).
@@ -308,7 +308,7 @@ function _renderMobileCardsNow() {
 // every entry point in BACKLOG.md's "Mobile card list still double/triple-
 // renders from several other entry points", 2026-08-24 review) into a single
 // real rebuild. Every existing caller (applyBandBoundaries()'s tail call
-// below, and scan-history.js's direct call) keeps calling renderMobileCards()
+// in board-band.js, and scan-history.js's direct call) keeps calling renderMobileCards()
 // exactly as before -- this wrapper is the only thing that changed.
 //
 // renderMobileCards() is therefore NOT synchronous with its caller any more.

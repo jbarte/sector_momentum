@@ -690,7 +690,9 @@ dashboard's drill-down tab covers most of the need.
   the dead `src/data/macro.py` FRED stub with its `fredapi` dependency, stale
   comments about the retired translation system and gate, a stale
   `test_unbuyable` check left by the gate removal, dead `scan.fetch_prices`
-  test patches, and unused imports and variables. No behaviour change.
+  test patches, and unused imports and variables. The board behaves as before;
+  the one difference is load timing: on a slow first visit the controls can be
+  on screen a moment before the board scripts arrive (they cache after that).
 
 - **The content gate is removed (2026-12-07, `feat/remove-content-gate`).** At
   Jonas's request, signed-out visitors now get what signed-in readers get: the

@@ -12,7 +12,7 @@
   // resolved fresh from `universeSize` on every call, never cached. Every
   // function below that used to inline `h.top_n + h.buffer` now calls this
   // instead: four independent copies (this file's setupForRank/selectBook,
-  // index.html.j2's applyBandBoundaries/renderHorizonStats, and
+  // the board's applyBandBoundaries/renderHorizonStats, and
   // scan-history.js) collapsing into one.
   //
   // Math.round(), not a ported round_half_up: JS's Math.round() already

@@ -94,10 +94,11 @@ _PROJECT_ROOT = Path(__file__).parent.parent
 # ---------------------------------------------------------------------------
 
 def _template_js_vars() -> set[str]:
-    """Parse the template and return every Jinja2 variable used in a JS
-    `var NAME = {{ var_name | safe }};` assignment."""
+    """Every context variable a `var NAME = {{ ... | js_json }};` line in the
+    template reads (`{{ x | js_json }}` or `{{ (x or 'null') | js_json }}`)."""
     text = index_source()
-    return set(re.findall(r"var\s+[A-Z_]+\s*=\s*\{\{\s*(\w+)\s*\|?\s*safe\s*\}\}", text))
+    return set(re.findall(
+        r"var\s+[A-Z_]+\s*=\s*\{\{\s*\(?\s*(\w+)[^}]*\|\s*(?:safe|js_json)\s*\}\}", text))
 
 
 def _dict_literal_keys(text: str, marker_re: "re.Pattern[str]") -> set[str]:
@@ -135,7 +136,7 @@ def _render_context_keys() -> set[str]:
     `.update(...)`. This walks both sources:
       1. The literal `xxx_ctx = { ... }` dicts declared in build.py's main().
       2. The `return { ... }` dict literals of the context-builder functions
-         in dashboard/figures.py, sentiment.py, and badges.py.
+         in dashboard/figures.py, sentiment.py, badges.py and correlation.py.
     """
     dashboard_dir = Path(__file__).parent.parent / "dashboard"
     all_keys: set[str] = set()
@@ -143,7 +144,7 @@ def _render_context_keys() -> set[str]:
     build_text = (dashboard_dir / "build.py").read_text()
     all_keys |= _dict_literal_keys(build_text, re.compile(r"\w+_ctx\s*=\s*\{"))
 
-    for module_name in ("figures.py", "sentiment.py", "badges.py"):
+    for module_name in ("figures.py", "sentiment.py", "badges.py", "correlation.py"):
         module_text = (dashboard_dir / module_name).read_text()
         # Grabs every `return { ... }` dict literal in the module — a superset
         # of just the context-builder functions is fine here since extra keys
@@ -231,6 +232,7 @@ def test_sentiment_scatter_populated_df_returns_valid_json():
 
 def test_render_context_covers_all_template_js_vars():
     template_vars = _template_js_vars()
+    assert "horizons_json" in template_vars, "the var regex found nothing"
     context_keys = _render_context_keys()
     missing = template_vars - context_keys
     assert not missing, (
@@ -3229,8 +3231,9 @@ def test_market_context_is_gone_from_every_template():
     and markLive() never fires there (upgradeLeaderboard returns early with
     no #leaderboard-table), so it needs no replacement."""
     root = Path(__file__).parent.parent
-    for name in ("index.html.j2", "_header.html.j2"):
-        tpl = (root / "dashboard/templates" / name).read_text()
+    sources = {"index page": index_source(),
+               "_header.html.j2": (root / "dashboard/templates/_header.html.j2").read_text()}
+    for name, tpl in sources.items():
         for dead in ("macro_vix_", "macro_chip_spy", "guide_body_market_context",
                      "market_context_title", "strip_eyebrow_market"):
             assert dead not in tpl, f"{name} still references {dead}"

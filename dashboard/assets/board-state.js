@@ -51,7 +51,7 @@ function ackReview(key) {
 // clock even on a page built days ago.
 //
 // Guarded like every other window.Rescore call site (applyHorizonBadges
-// below, auth.js) — this one matters more than most: applyHorizonBadges()
+// in board-band.js, auth.js) — this one matters more than most: applyHorizonBadges()
 // itself calls it early (to gate the entry/exit badge suffix), so an
 // unguarded throw here (a stale cache, a blocked script, a network hiccup)
 // would abort badge rendering, band boundaries and the Done-button binding

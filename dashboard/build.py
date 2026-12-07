@@ -325,8 +325,9 @@ def _copy_fonts(docs_assets: Path, assets_dir: Path | None = None) -> None:
 
 def _copy_scripts(docs_assets: Path, names, assets_dir: Path | None = None) -> None:
     """Copy the named scripts into assets/. A name with no source file is
-    skipped (supabase.min.js is fetched by `make build`, not committed);
-    tests/test_build_assets.py pins that every script a template loads exists.
+    skipped: supabase.min.js is fetched, not committed, so a local build
+    without network still runs. tests/test_build_assets.py pins that every
+    other listed script exists and that every script a template loads is listed.
     """
     src = Path(assets_dir) if assets_dir is not None else _ASSETS_DIR
     for name in names:

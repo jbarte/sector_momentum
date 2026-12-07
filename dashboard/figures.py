@@ -742,7 +742,7 @@ def _live_horizon_stats(backtests_dir: str, today: date | None = None) -> dict[s
     loads above: that function pre-formats these same numbers into display
     strings for the Backtest tab's server-rendered table (e.g. "21" or
     "—"), while the horizon-selector chip's client-side JS
-    (renderHorizonStats() in index.html.j2) needs raw numbers to do its own
+    (renderHorizonStats() in dashboard/assets/board-horizon.js) needs raw numbers to do its own
     Math.round(). Two different shaping needs, one small cheap file read
     each -- not worth entangling into one shared function with two output
     modes.

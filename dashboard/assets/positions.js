@@ -35,7 +35,7 @@
    * on the star itself: the star that was actually tapped can be the
    * (mobile-hidden) TABLE row's button a card tap was forwarded to (see
    * _renderMobileCardsNow()'s card-to-table click forwarding in
-   * index.html.j2) -- a flash on that element would be invisible on the
+   * board-cards.js) -- a flash on that element would be invisible on the
    * exact devices this fixes for. The panel is on screen either way. */
   function showBlockNote(msg) {
     var el = document.getElementById("rp-block-note");
@@ -113,7 +113,7 @@
   }
 
   /* Holdings are what makes the Enter/Hold/Exit badge action-aware, so the badge
-   * pass (index.html.j2:applyHorizonBadges) has to be able to ask this file
+   * pass (board-band.js:applyHorizonBadges) has to be able to ask this file
    * what is held, and has to re-run whenever the answer changes. */
   function announce() {
     document.dispatchEvent(new CustomEvent("sm:positions-changed"));
