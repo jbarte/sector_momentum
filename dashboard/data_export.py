@@ -6,8 +6,9 @@ import math
 import pandas as pd
 
 # 2 since 2026-09-19: adds the optional "config" block (build_config_block).
-# Additive -- every v1 key is unchanged.
-SCHEMA_VERSION = 2
+# 3 since 2026-12-07: drops "lagged" with the content gate; the themes are
+# always the latest scan's.
+SCHEMA_VERSION = 3
 
 
 def _num(v):
@@ -55,9 +56,8 @@ def build_config_block(themes_cfg, cohort_list, horizon_list, default_horizon,
 
     CONFIG ONLY: horizon presets, cohort regions and universe metadata, all
     already public in config/weights.yaml and config/themes.yaml. Nothing here
-    comes from a scan. The Enter/Exit badge stays a signed-in tier
-    (tests/test_badge_gating.py): a client computes it from v_recent_scores
-    after signing in, with the presets published here.
+    comes from a scan: a client reads scores from v_recent_scores after
+    signing in and derives the badges with the presets published here.
 
     `cohorts` lets a client filter v_recent_scores the way the web table does
     through window.COHORTS -- that view has no region filter, and retired
@@ -100,7 +100,6 @@ def build_data_export(
     theme_latest_df: pd.DataFrame,
     scan_id,
     scan_date: str,
-    lagged: bool,
     generated_at: str,
     config: dict | None = None,
 ) -> dict:
@@ -133,7 +132,6 @@ def build_data_export(
         "generated_at": generated_at,
         "scan_id": int(scan_id) if scan_id is not None else None,
         "scan_date": scan_date,
-        "lagged": bool(lagged),
         "themes": themes,
     }
     if config is not None:

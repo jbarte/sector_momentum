@@ -715,11 +715,6 @@ def test_scan_history_does_not_dump_unknown_regions_into_us():
     assert "{ US: [], EU: [] }" not in src, "region groups are still hardcoded"
 
 
-def test_auth_js_region_labels_are_not_hardcoded():
-    src = (Path(__file__).parent.parent / "dashboard/assets/auth.js").read_text()
-    assert '[["US", "US Sectors"], ["EU", "EU Sectors"]]' not in src
-
-
 # ---------------------------------------------------------------------------
 # positions.js — itemForRow row classification (theme star-toggle corruption)
 # ---------------------------------------------------------------------------
@@ -783,44 +778,23 @@ def _count_cells(fragment: str) -> int:
 
 
 def test_leaderboard_row_builders_emit_the_same_column_count():
-    """The server template, the signed-in live upgrade (auth.js) and the
-    scan-history view each build leaderboard rows independently. A column
-    added or removed in one and not the others silently misaligns every row
-    against the header, so pin them together.
+    """The server template and the scan-history view each build leaderboard rows
+    independently. A column added or removed in one and not the other silently
+    misaligns every row against the header, so pin them together.
     """
-    root = Path(__file__).parent.parent
-
-    auth = (root / "dashboard/assets/auth.js").read_text()
-    body = auth.split("tr.innerHTML =", 1)[1].split("tbody.appendChild(tr)", 1)[0]
-    auth_cells = _count_cells(body)
-
-    hist = (root / "dashboard/assets/scan-history.js").read_text()
-    hbody = hist.split('html += \'<tr class="leaderboard-row">\'', 1)[1].split('"</tr>"', 1)[0]
-    hist_cells = _count_cells(hbody)
-
-    tpl = (root / "dashboard/templates/index.html.j2").read_text()
-    tbody = tpl.split('{% for row in leaderboard_rows %}', 1)[1].split("{% endfor %}", 1)[0]
-    # The template's row also contains the breakdown <td>; count only the data row.
-    tpl_row = tbody.split('<tr class="breakdown-row"', 1)[0]
-    tpl_cells = _count_cells(tpl_row)
-
-    assert auth_cells == hist_cells == tpl_cells, (
-        f"leaderboard column count drifted: template={tpl_cells} "
-        f"auth.js={auth_cells} scan-history.js={hist_cells}"
-    )
+    got = {name: _count_cells(frag) for name, frag in _row_builder_fragments().items()}
+    assert len(set(got.values())) == 1, f"leaderboard column count drifted: {got}"
 
 
 def _row_builder_fragments() -> dict[str, str]:
-    """The three independent leaderboard row-building fragments, as source text."""
+    """The two independent leaderboard row-building fragments, as source text."""
     root = Path(__file__).parent.parent
 
-    auth = (root / "dashboard/assets/auth.js").read_text()
     hist = (root / "dashboard/assets/scan-history.js").read_text()
     tpl = (root / "dashboard/templates/index.html.j2").read_text()
     tbody = tpl.split("{% for row in leaderboard_rows %}", 1)[1].split("{% endfor %}", 1)[0]
 
     return {
-        "auth.js": auth.split("tr.innerHTML =", 1)[1].split("tbody.appendChild(tr)", 1)[0],
         "scan-history.js": hist.split(
             'html += \'<tr class="leaderboard-row">\'', 1)[1].split('"</tr>"', 1)[0],
         "index.html.j2": tbody.split('<tr class="breakdown-row"', 1)[0],
@@ -828,7 +802,7 @@ def _row_builder_fragments() -> dict[str, str]:
 
 
 def test_leaderboard_row_builders_emit_the_same_cell_classes():
-    """Stronger than the column COUNT above: the three builders must put the
+    """Stronger than the column COUNT above: both builders must put the
     same class on the same cell index, in the same order. Every consumer of a
     leaderboard row addresses cells positionally and by class —
     applyHorizonBadges() reads `tr.cells[0] .rank-badge` and `tr.cells[1]`,
@@ -858,7 +832,7 @@ def test_leaderboard_row_builders_emit_the_same_cell_classes():
     # Six cells: five since the Trend column was removed and its badge moved
     # into the theme cell (the "" is the unclassed Level/Change cell), plus the
     # trailing .stop-cell added 2026-09-12 when the stop-distance bar moved out
-    # of the theme cell into its own column. All three builders must emit it --
+    # of the theme cell into its own column. Both builders must emit it --
     # a row one cell short of the header collapses the column for exactly the
     # readers who have stop data to show.
     expected = ["rank-cell", "theme-cell", "composite-cell", "", "delta-cell",
@@ -884,55 +858,6 @@ def test_every_row_builder_carries_the_level_change_sort_key():
 _needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not available")
 
 
-def _rescore_traj_badge_source() -> str:
-    """The Trend badge's actual RENDERED markup, from running the real
-    functions under node — not a guess from slicing rescore.js's source text.
-
-    auth.js's `trendInner` calls Rescore.trajBadgeHTML(...) rather than
-    building the markup inline (both it and index.html.j2's updateRows() share
-    this one function — see BACKLOG.md, "Rescore path flattens the Trend badge
-    to a bare glyph"). Tests that used to grep trendInner's own definition for
-    "traj-badge" etc. must follow that call into its actual output or they
-    pass on a one-line delegation that builds nothing.
-
-    Code review (2026-08-30) flagged the original version of this helper,
-    which extracted the two functions' bodies by `str.split` on their source
-    text — fragile to reformatting (a reindent silently mis-slices the body)
-    and, more importantly, never actually RUNS the code: it only proves a
-    substring occurs somewhere in the file, matching test_rescore_parity.py's
-    complaint about source-text checks in general. This calls the real
-    exported functions under `node` instead, the same pattern that file
-    already uses, with representative non-empty arguments so every literal
-    class/attribute this module cares about appears in the output.
-    """
-    rescore_js = Path(__file__).parent.parent / "dashboard" / "assets" / "rescore.js"
-    script = f"""
-        const R = require({json.dumps(str(rescore_js))});
-        process.stdout.write(
-          R.trajBadgeHTML("up", "\\u2191", "rising")
-          + R.trajBadgeInner("\\u2191", "rising")
-        );
-    """
-    res = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
-    return res.stdout
-
-
-def _auth_trend_badge_source() -> str:
-    """auth.js's `trendInner` definition, resolved through its indirection.
-
-    `trendInner` delegates to Rescore.trajBadgeHTML rather than building the
-    markup inline — a caller checking `trendInner`'s own text alone would pass
-    on a bare function call that builds nothing. Shared by every test that
-    needs "the markup auth.js's Trend badge actually renders" so the
-    indirection-following logic exists in one place, not one per test.
-    """
-    auth = (Path(__file__).parent.parent / "dashboard/assets/auth.js").read_text()
-    trend_def = auth.split("var trendInner", 1)[1].split(";", 1)[0]
-    if "trajBadgeHTML" in trend_def:
-        return trend_def + _rescore_traj_badge_source()
-    return trend_def
-
-
 def _theme_cell_of(fragment: str) -> str:
     """The theme cell's span of a row-building fragment.
 
@@ -947,7 +872,6 @@ def _theme_cell_of(fragment: str) -> str:
     return after.split("composite-cell", 1)[0]
 
 
-@_needs_node
 def test_trend_badge_sits_in_the_theme_cell_beside_the_setup_badge():
     """The methodology tells the reader to read the setup badge and the Trend
     badge together: the badge describes the position band, and Trend is what
@@ -955,30 +879,12 @@ def test_trend_badge_sits_in_the_theme_cell_beside_the_setup_badge():
     ends of the table -- measured 651-763px apart at a desktop width, four
     columns between them -- which is not a pairing anyone reads as one.
 
-    Both badges now live in the theme cell. Guards the builders that render a
-    real trajectory; scan-history.js is exempt because a past scan has never
-    carried a trend value (it rendered a literal placeholder).
+    scan-history.js is exempt because a past scan has never carried a trend
+    value.
     """
-    frags = _row_builder_fragments()
-
-    # The template inlines the badge markup; auth.js interpolates a variable
-    # built further up. Follow that one indirection rather than accepting the
-    # bare variable name, which would pass even if trendInner stopped being a
-    # trajectory badge.
-    tpl_cell = _theme_cell_of(frags["index.html.j2"])
-    assert "traj-badge" in tpl_cell, (
+    assert "traj-badge" in _theme_cell_of(_row_builder_fragments()["index.html.j2"]), (
         "index.html.j2: the Trend badge is not in the theme cell -- the setup "
         "badge and Trend must stay adjacent to be read together"
-    )
-
-    auth_cell = _theme_cell_of(frags["auth.js"])
-    assert "trendInner" in auth_cell, (
-        "auth.js: the theme cell does not render the trend badge -- the setup "
-        "badge and Trend must stay adjacent to be read together"
-    )
-    assert "traj-badge" in _auth_trend_badge_source(), (
-        "auth.js: trendInner is in the theme cell but no longer builds a "
-        "trajectory badge"
     )
 
 
@@ -994,66 +900,19 @@ def test_leaderboard_has_no_separate_trend_column():
     )
 
 
-@_needs_node
-def test_trend_badge_keeps_its_explanation_in_every_builder():
+def test_trend_badge_keeps_its_explanation():
     """The removed `<th>` carried the only on-page explanation of what Trend
     measures (`title="Rank slope over last 3-5 scans"`). Dropping the column
     without rehoming that tooltip would delete the explanation outright, so it
-    moves onto the badge itself.
-
-    Checked in BOTH builders that render a real badge. Checking only the
-    template would leave signed-in readers -- the only readers who ever see a
-    setup badge to pair Trend with -- with no explanation at all.
+    lives on the badge itself.
     """
-    root = Path(__file__).parent.parent
-
-    tpl = (root / "dashboard/templates/index.html.j2").read_text()
-    tpl_cell = _theme_cell_of(
-        tpl.split("{% for row in leaderboard_rows %}", 1)[1].split("{% endfor %}", 1)[0]
-    )
-
-    auth_badge = _auth_trend_badge_source()
-
-    for name, frag in (("index.html.j2", tpl_cell), ("auth.js", auth_badge)):
-        assert "title=" in frag.replace("\\", ""), (
-            f"{name}: the Trend badge carries no title fallback"
-        )
-
-
-@_needs_node
-def test_signed_in_rows_render_no_trend_placeholder_in_the_theme_cell():
-    """auth.js's trend value is optional -- `latestRowMeta` returns {} when the
-    query gives it nothing to work with. That fallback used to land in its own
-    <td>, where an em dash reads correctly as "no value". Spliced into the theme
-    cell it becomes a bare text node right after the ticker, with no margin
-    (`.theme-cell > * + *` only spaces ELEMENTS), rendering as `URA-`. The
-    absence of a badge is already the correct way to say "no trend" -- the same
-    reasoning that removed scan-history.js's placeholder in this change.
-
-    The fallback now lives inside Rescore.trajBadgeHTML, not in auth.js's own
-    trendInner assignment -- checked by actually CALLING it with a missing
-    state under node, not by grepping either file's source text (auth.js no
-    longer contains the fallback logic at all, and a source-text check of
-    trajBadgeHTML's body would only prove a substring exists, not what the
-    function actually returns).
-    """
-    rescore_js = Path(__file__).parent.parent / "dashboard" / "assets" / "rescore.js"
-    script = f"""
-        const R = require({json.dumps(str(rescore_js))});
-        process.stdout.write(JSON.stringify(R.trajBadgeHTML(null, "up", "rising")));
-    """
-    res = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
-    out = json.loads(res.stdout)
-    assert out == "", (
-        "trajBadgeHTML no longer returns empty for a missing trajectory state "
-        "-- a missing trend must render nothing, not a placeholder like an em "
-        "dash, which reads as a stray character beside the ticker"
-    )
+    cell = _theme_cell_of(_row_builder_fragments()["index.html.j2"])
+    assert "title=" in cell, "index.html.j2: the Trend badge carries no title fallback"
 
 
 def test_horizon_badge_pass_inserts_the_setup_badge_before_the_trend_badge():
     """applyHorizonBadges() writes the setup badge client-side, and on the build
-    that actually ships it is the ONLY writer: `badges_gated` bakes no badge, so
+    that actually ships it is the ONLY writer: the baked row may carry no badge, so
     every signed-in reader gets their badge from this function. Appending it to
     the theme cell puts it AFTER the Trend badge, silently reversing the
     action-then-health-check order the template bakes -- so the shipped build
@@ -1478,19 +1337,6 @@ def test_scan_history_also_draws_band_boundaries():
     )
 
 
-def test_gate_modal_uses_the_shared_modal_helper():
-    """The gate modal declared aria-modal="true" while implementing none of it:
-    no focus move, no trap, no Escape, no backdrop close. It must go through
-    window.SMModal (templates/_modal.js.j2) like every other modal, and must
-    fail open if that helper is missing rather than taking sign-in down."""
-    auth = (Path(__file__).parent.parent / "dashboard/assets/auth.js").read_text()
-
-    assert "SMModal.bind(modal" in auth, "gate modal not bound to the shared helper"
-    assert "closeBtn: continueBtn" in auth, "dismiss button not wired as the close control"
-    # Fail-open path preserved.
-    assert "modal.hidden = !show" in auth, "plain-toggle fallback removed"
-
-
 def test_shared_modal_helper_implements_the_aria_modal_contract():
     """A dialog claiming aria-modal must actually trap focus, close on Escape
     and on backdrop click, and restore focus to whatever opened it."""
@@ -1553,216 +1399,6 @@ def test_modal_helper_include_precedes_footer_and_methodology():
                 f"{partial}'s window.SMModal.bind(...) call would run before "
                 f"window.SMModal is defined"
             )
-
-
-# ---------------------------------------------------------------------------
-# Gate modal auto-show-once — guestDismissed() / render()'s show-unless-
-# dismissed branch / the "only the explicit button sets the flag" contract.
-#
-# Runs the REAL dashboard/assets/auth.js and dashboard/templates/_modal.js.j2
-# under node, against a hand-rolled DOM subset (id lookup, per-element
-# addEventListener/dispatch, dataset, hidden, focus) rather than jsdom, which
-# this project's JS tests don't use (see the "Source-pinned rather than run
-# under Node" comment on test_render_mobile_cards_reflects_band_cut_rows_too
-# above). _modal.js.j2 is otherwise plain JS; only its two leading Jinja
-# `{# ... #}` comment blocks need stripping before it's valid to eval().
-# ---------------------------------------------------------------------------
-
-_AUTH_HARNESS_TEMPLATE = r"""
-var _store = {};
-var THROW_GET = false, THROW_SET = false;
-global.localStorage = {
-  getItem: function (k) {
-    if (THROW_GET) throw new Error("blocked (private browsing)");
-    return Object.prototype.hasOwnProperty.call(_store, k) ? _store[k] : null;
-  },
-  setItem: function (k, v) {
-    if (THROW_SET) throw new Error("blocked (private browsing)");
-    _store[k] = String(v);
-  },
-};
-
-function makeEl(id) {
-  var listeners = {};
-  return {
-    id: id,
-    hidden: false,
-    dataset: {},
-    textContent: "",
-    addEventListener: function (type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
-    removeEventListener: function (type, fn) {
-      var a = listeners[type] || []; var i = a.indexOf(fn); if (i !== -1) a.splice(i, 1);
-    },
-    dispatch: function (type, evt) { (listeners[type] || []).slice().forEach(function (fn) { fn(evt); }); },
-    focus: function () {},
-    querySelector: function () { return null; },
-    querySelectorAll: function () { return []; },
-  };
-}
-
-var authRoot = makeEl("auth-root");
-var signinBtn = makeEl("auth-signin");
-var headerForm = makeEl("auth-form");
-var userBox = makeEl("auth-user");
-var emailLabel = makeEl("auth-email-label");
-var signoutBtn = makeEl("auth-signout");
-var modal = makeEl("gate-modal");
-// The real #gate-modal markup (index.html.j2) starts with the `hidden`
-// attribute present, i.e. hidden === true before any JS runs. makeEl()'s
-// generic default of false would make the "modal shows" assertions below
-// pass even if the showModal(true)/gate.open() call were deleted outright.
-modal.hidden = true;
-var continueBtn = makeEl("gate-continue");
-var elements = {
-  "auth-root": authRoot, "auth-signin": signinBtn, "auth-form": headerForm,
-  "auth-user": userBox, "auth-email-label": emailLabel, "auth-signout": signoutBtn,
-  "gate-modal": modal, "gate-continue": continueBtn,
-};
-
-var docListeners = {};
-global.document = {
-  getElementById: function (id) { return elements[id] || null; },
-  querySelectorAll: function () { return []; },
-  addEventListener: function (type, fn) { (docListeners[type] = docListeners[type] || []).push(fn); },
-  removeEventListener: function (type, fn) {
-    var a = docListeners[type] || []; var i = a.indexOf(fn); if (i !== -1) a.splice(i, 1);
-  },
-  dispatchEvent: function () {},
-  activeElement: null,
-};
-function fireKeydown(e) { (docListeners.keydown || []).slice().forEach(function (fn) { fn(e); }); }
-
-global.CustomEvent = function (type) { this.type = type; };
-
-var authCallback = null;
-var sb = {
-  auth: {
-    onAuthStateChange: function (cb) { authCallback = cb; },
-    signOut: function () { return { catch: function () {} }; },
-  },
-  from: function () {
-    return { select: function () { return this; }, order: function () { return this; }, then: function () {} };
-  },
-};
-
-global.window = {
-  SUPABASE_CONFIG: { url: "https://x.example", key: "anon-key" },
-  SMSupabase: sb,
-  location: { hash: "", pathname: "/", search: "" },
-};
-
-var modalSrc = require("fs").readFileSync(__MODAL_PATH__, "utf8")
-  .replace(/\{#[\s\S]*?#\}/g, "");
-eval(modalSrc);
-var authSrc = require("fs").readFileSync(__AUTH_PATH__, "utf8");
-eval(authSrc);
-"""
-
-
-# Shared tail for the three tests below that need both the dismissed-flag
-# state and the modal's open/closed state -- kept in one place so a future
-# added field (e.g. a focus-restoration check) is edited once, not per-test.
-_DUMP_DISMISS_STATE_JS = """
-        console.log(JSON.stringify({
-          stored: _store.hasOwnProperty("guest_dismissed") ? _store.guest_dismissed : null,
-          modalHidden: modal.hidden,
-        }));
-"""
-
-
-def _run_gate_modal_scenario(driver_js: str) -> dict:
-    """Runs the harness preamble (real auth.js + real _modal.js.j2, fake DOM)
-    followed by `driver_js`, which must end by printing one JSON object to
-    stdout. Returns that object."""
-    auth_path = Path(__file__).parent.parent / "dashboard/assets/auth.js"
-    modal_path = Path(__file__).parent.parent / "dashboard/templates/_modal.js.j2"
-    preamble = (_AUTH_HARNESS_TEMPLATE
-                .replace("__AUTH_PATH__", json.dumps(str(auth_path)))
-                .replace("__MODAL_PATH__", json.dumps(str(modal_path))))
-    res = subprocess.run(["node", "-e", preamble + driver_js],
-                          capture_output=True, text=True)
-    assert res.returncode == 0, res.stderr
-    return json.loads(res.stdout)
-
-
-@_needs_node
-def test_gate_modal_shows_for_a_first_time_guest():
-    """render()'s else-branch calls showModal(!guestDismissed()) for a
-    signed-out visitor. With guest_dismissed unset, the modal must show."""
-    out = _run_gate_modal_scenario("""
-        authCallback("INITIAL_SESSION", null);
-        console.log(JSON.stringify({modalHidden: modal.hidden}));
-    """)
-    assert out["modalHidden"] is False, (
-        "the gate modal did not show for a first-time signed-out visitor"
-    )
-
-
-@_needs_node
-def test_gate_modal_stays_hidden_once_guest_dismissed_flag_is_set():
-    """Mirror of the above: with localStorage.guest_dismissed already '1',
-    render() must not show the modal again on a return visit."""
-    out = _run_gate_modal_scenario("""
-        _store["guest_dismissed"] = "1";
-        authCallback("INITIAL_SESSION", null);
-        console.log(JSON.stringify({modalHidden: modal.hidden}));
-    """)
-    assert out["modalHidden"] is True, (
-        "the gate modal showed again despite guest_dismissed already being set"
-    )
-
-
-@_needs_node
-def test_continue_as_guest_click_sets_the_dismissed_flag():
-    """Only the explicit 'Continue as guest' click may set guest_dismissed."""
-    out = _run_gate_modal_scenario("""
-        authCallback("INITIAL_SESSION", null);
-        continueBtn.dispatch("click", {});
-    """ + _DUMP_DISMISS_STATE_JS)
-    assert out["stored"] == "1", (
-        "clicking 'Continue as guest' did not set localStorage.guest_dismissed"
-    )
-    assert out["modalHidden"] is True, "the modal did not close after the click"
-
-
-@_needs_node
-def test_escape_closes_the_modal_without_setting_the_dismissed_flag():
-    """Escape closes the modal (via SMModal's own keydown handler, not the
-    explicit continueBtn handler) for this visit only -- it must NOT set
-    guest_dismissed, or an accidental Escape would permanently hide sign-in."""
-    out = _run_gate_modal_scenario("""
-        authCallback("INITIAL_SESSION", null);
-        fireKeydown({key: "Escape"});
-    """ + _DUMP_DISMISS_STATE_JS)
-    assert out["stored"] is None, "Escape set guest_dismissed -- it must only close for this visit"
-    assert out["modalHidden"] is True, "Escape did not close the modal"
-
-
-@_needs_node
-def test_backdrop_click_closes_the_modal_without_setting_the_dismissed_flag():
-    """Same contract as Escape, for SMModal's backdrop-click close path."""
-    out = _run_gate_modal_scenario("""
-        authCallback("INITIAL_SESSION", null);
-        modal.dispatch("click", {target: modal});
-    """ + _DUMP_DISMISS_STATE_JS)
-    assert out["stored"] is None, "backdrop click set guest_dismissed -- it must only close for this visit"
-    assert out["modalHidden"] is True, "backdrop click did not close the modal"
-
-
-@_needs_node
-def test_guest_dismissed_fails_open_when_localstorage_throws():
-    """Private browsing can make localStorage.getItem throw. guestDismissed()
-    must degrade to "not dismissed" (fail-open, per its own try/catch) rather
-    than crash the auth flow -- so the modal must still show, and the node
-    process must exit cleanly rather than raising uncaught."""
-    out = _run_gate_modal_scenario("""
-        THROW_GET = true;
-        authCallback("INITIAL_SESSION", null);
-        console.log(JSON.stringify({modalHidden: modal.hidden}));
-    """)
-    assert out["modalHidden"] is False, (
-        "guestDismissed() did not fail open when localStorage.getItem threw"
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -2557,7 +2193,7 @@ def _strip_line_comments(js: str) -> str:
 
     A comment that names the very thing a test forbids will match a bare
     substring assertion — the same trap that had a leaderboard-row tag in a
-    Stage 3 comment matching test_badge_gating's row regex.
+    Stage 3 comment matching test_badge_rules' row regex.
     """
     return "\n".join(
         line for line in js.splitlines() if not line.strip().startswith("//")
@@ -2857,7 +2493,7 @@ def test_full_filter_set_moved_into_a_details_disclosure():
     details_start = text.index('class="more-filters"')
     details_block_start = text.rindex("<details", 0, details_start)
     bar_pos = text.index('id="leaderboard-filter-bar"')
-    filter_group_setup_pos = text.index('id="filter-group-setup"')
+    filter_group_setup_pos = text.index('aria-label="Setup"')
     assert details_block_start < bar_pos < filter_group_setup_pos, (
         "expected <details class=\"more-filters\"> to wrap #leaderboard-filter-bar"
     )
@@ -3159,7 +2795,7 @@ def _extract_escape_html_js(filename: str) -> str:
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not available")
-@pytest.mark.parametrize("filename", ["auth.js", "scan-history.js"])
+@pytest.mark.parametrize("filename", ["scan-history.js"])
 def test_escape_html_neutralizes_markup(filename):
     """Executes the real production function, not a re-implementation —
     same discipline as test_item_for_row_classifies_by_region_not_dataset_shape
@@ -3177,32 +2813,6 @@ def test_escape_html_neutralizes_markup(filename):
     )
     assert out == (
         "&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;quoted&quot; &#39;text&#39;"
-    )
-
-
-def test_auth_js_row_builder_escapes_the_theme_name():
-    """Pins the CALL SITE, not just that escapeHtml() exists somewhere in the
-    file — confirmed by sabotage: removing only the escapeHtml(...) wrapper
-    around r.gics_sector (leaving the function definition untouched) must
-    fail this test."""
-    src = (Path(__file__).parent.parent / "dashboard/assets/auth.js").read_text()
-    assert "escapeHtml(r.gics_sector)" in src, (
-        "renderLatestRows no longer escapes r.gics_sector before interpolating "
-        "it into innerHTML"
-    )
-    # And the function must actually be defined in this file, not just called.
-    assert "function escapeHtml(" in src
-
-
-def test_auth_js_row_builder_escapes_the_ticker_too():
-    """The ticker symbol is built into the SAME innerHTML string as
-    r.gics_sector, from the same config/themes.yaml source, but was left
-    unescaped when the theme name was first hardened — caught in a second
-    review pass, 2026-08-23."""
-    src = (Path(__file__).parent.parent / "dashboard/assets/auth.js").read_text()
-    assert "escapeHtml(ticker)" in src, (
-        "renderLatestRows no longer escapes ticker before interpolating it "
-        "into tickerHtml"
     )
 
 
@@ -3695,21 +3305,17 @@ def test_beginner_deck_go_to_step_jumps_directly():
     assert result == "3"
 
 
-def _run_beginner_deck_autoshow_js(dismissed, gate_present, gate_hidden):
-    """Exercises maybeAutoShow() directly (a plain decision function) rather
-    than the full document/MutationObserver wiring, which needs a real DOM
-    -- that wiring is exercised by hand in the browser, per Task 5 Step 5."""
+def _run_beginner_deck_autoshow_js(dismissed):
+    """Exercises maybeAutoShow() directly (a plain decision function)."""
     script = f"""
     var storage = {{ deck_dismissed: {"'1'" if dismissed else 'null'} }};
     global.localStorage = {{
       getItem: function(k) {{ return storage[k] || null; }},
       setItem: function(k, v) {{ storage[k] = v; }},
     }};
-    var gate = {"null" if not gate_present else "{ hidden: " + str(gate_hidden).lower() + " }"};
     global.document = {{
-      getElementById: function(id) {{ return id === "gate-modal" ? gate : null; }},
+      getElementById: function() {{ return null; }},
       querySelectorAll: function() {{ return []; }},
-      addEventListener: function() {{}},
     }};
     global.window = {{ SMBeginnerDeckModal: {{ open: function(){{ global.__opened = true; }}, close: function(){{}} }} }};
     {_BEGINNER_DECK_JS}
@@ -3721,232 +3327,32 @@ def _run_beginner_deck_autoshow_js(dismissed, gate_present, gate_hidden):
 
 
 @_needs_node
-def test_autoshow_fires_when_never_dismissed_and_no_gate_modal():
-    assert _run_beginner_deck_autoshow_js(dismissed=False, gate_present=False, gate_hidden=True) == "true"
+def test_autoshow_fires_when_never_dismissed():
+    assert _run_beginner_deck_autoshow_js(dismissed=False) == "true"
 
 
 @_needs_node
 def test_autoshow_does_not_fire_when_already_dismissed():
-    assert _run_beginner_deck_autoshow_js(dismissed=True, gate_present=False, gate_hidden=True) == "false"
+    assert _run_beginner_deck_autoshow_js(dismissed=True) == "false"
 
 
 @_needs_node
-def test_autoshow_fires_when_gate_modal_present_but_already_hidden():
-    """Signed-in reader, or a guest whose guest_dismissed was already set --
-    nothing is blocking, so the deck shows immediately."""
-    assert _run_beginner_deck_autoshow_js(dismissed=False, gate_present=True, gate_hidden=True) == "true"
-
-
-@_needs_node
-def test_autoshow_does_not_fire_immediately_when_gate_modal_is_visible():
-    """The collision this whole mechanism exists to prevent: if the gate
-    modal is currently showing, the deck must NOT open at the same time."""
-    assert _run_beginner_deck_autoshow_js(dismissed=False, gate_present=True, gate_hidden=False) == "false"
-
-
-def _run_beginner_deck_race_js():
-    """Exercises the real sm:auth-changed wiring (not maybeAutoShow()
-    directly) against the ACTUAL event order in auth.js's render():
-    `document.dispatchEvent(new CustomEvent("sm:auth-changed"))` runs
-    (and fully resolves) BEFORE render()'s own showModal() call flips
-    #gate-modal's `hidden` attribute -- see dashboard/assets/auth.js,
-    where the dispatchEvent line sits several lines above the
-    showModal()/showModal(false) branch at the end of render().
-
-    A naive listener that reads gate.hidden synchronously inside the
-    sm:auth-changed handler would see the PRE-render() value (the
-    template bakes #gate-modal `hidden` initially) for a first-time
-    guest, and open the deck before render() has opened the gate modal
-    -- the exact simultaneous-open this task exists to prevent. This
-    stubs a real (synchronous) EventTarget-style document so the actual
-    listener registered by beginner-deck.js runs, and simulates
-    render()'s ordering by flipping gate.hidden to false immediately
-    after the dispatchEvent call returns, exactly as auth.js does."""
+def test_autoshow_wiring_fires_as_soon_as_the_script_loads():
+    """The real-DOM wiring, not maybeAutoShow() directly: the deck opens on load,
+    waiting for no event."""
     script = f"""
-    var gate = {{ hidden: true }};
-    var listeners = {{}};
-    global.localStorage = {{ getItem: function(k) {{ return null; }}, setItem: function() {{}} }};
+    global.localStorage = {{ getItem: function() {{ return null; }}, setItem: function() {{}} }};
     global.document = {{
-      getElementById: function(id) {{ return id === "gate-modal" ? gate : null; }},
-      querySelectorAll: function() {{ return []; }},
-      addEventListener: function(type, fn) {{ (listeners[type] = listeners[type] || []).push(fn); }},
-      removeEventListener: function(type, fn) {{
-        listeners[type] = (listeners[type] || []).filter(function (f) {{ return f !== fn; }});
-      }},
-      dispatchEvent: function(evt) {{
-        (listeners[evt.type] || []).slice().forEach(function (fn) {{ fn(evt); }});
-      }},
-    }};
-    var moCallback = null;
-    function MutationObserver(cb) {{
-      moCallback = cb;
-      this.observe = function() {{}};
-      this.disconnect = function() {{ global.__disconnected = true; }};
-    }}
-    global.MutationObserver = MutationObserver;
-    global.window = {{
-      SMBeginnerDeckModal: {{ open: function(){{ global.__opened = true; }}, close: function(){{}} }},
-      setTimeout: setTimeout,
-      // Fix 4 (whole-branch review): the sm:auth-changed handler now clears
-      // its timeout fallback the moment the real event fires -- must be
-      // stubbed or that call throws and this test's dispatchEvent() blows up.
-      clearTimeout: clearTimeout,
-    }};
-    {_BEGINNER_DECK_JS}
-
-    // Simulate auth.js's render() for a first-time guest: dispatchEvent
-    // fires first, and only afterward does render() call showModal(true),
-    // which flips gate.hidden -- both still synchronous within render().
-    document.dispatchEvent({{type: "sm:auth-changed"}});
-    gate.hidden = false;
-
-    setTimeout(function () {{
-      var openedBeforeClose = !!global.__opened;
-      // Guest now closes the gate modal (button/Escape/backdrop). SMModal's
-      // close() just sets hidden = true and fires no event of its own --
-      // the MutationObserver is what beginner-deck.js relies on instead.
-      gate.hidden = true;
-      moCallback();
-      console.log(JSON.stringify({{
-        openedBeforeClose: openedBeforeClose,
-        openedAfterClose: !!global.__opened,
-        disconnectedObserver: !!global.__disconnected,
-      }}));
-    }}, 5);
-    """
-    res = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
-    return json.loads(res.stdout.strip())
-
-
-@_needs_node
-def test_autoshow_does_not_race_ahead_of_gate_modal_render():
-    """Regression test for a timing bug found while implementing this task:
-    auth.js dispatches sm:auth-changed BEFORE it applies its own show/hide
-    decision to #gate-modal, so a listener that reads gate.hidden
-    synchronously (rather than deferring past render()'s showModal() call)
-    would open the deck at the same instant the gate modal opens for a
-    first-time guest. See beginner-deck.js's sm:auth-changed handler."""
-    result = _run_beginner_deck_race_js()
-    assert result["openedBeforeClose"] is False, (
-        "deck opened before the gate modal actually closed -- the exact "
-        "simultaneous-open collision this task must prevent"
-    )
-    assert result["openedAfterClose"] is True, "deck never opened once the gate modal closed"
-    assert result["disconnectedObserver"] is True, "MutationObserver was not disconnected after firing"
-
-
-def _run_beginner_deck_no_gate_wiring_js():
-    """Exercises the real-DOM wiring's entry point (not maybeAutoShow()
-    directly) for a build with no #gate-modal element at all -- i.e. auth
-    isn't configured. auth.js's own top-level guard (missing
-    SUPABASE_CONFIG/#auth-root/SMSupabase) returns before ever calling
-    render() in that case, so sm:auth-changed is never dispatched. A wiring
-    that only ever calls maybeAutoShow() from inside that event's listener
-    would leave the deck permanently stuck: never shown, on any build
-    without auth. This never dispatches sm:auth-changed at all, and asserts
-    the deck opens anyway."""
-    script = f"""
-    global.localStorage = {{ getItem: function(k) {{ return null; }}, setItem: function() {{}} }};
-    global.document = {{
-      getElementById: function(id) {{ return null; }},
+      getElementById: function() {{ return null; }},
       querySelectorAll: function() {{ return []; }},
       addEventListener: function() {{}},
-      removeEventListener: function() {{}},
     }};
-    function MutationObserver(cb) {{ this.observe = function() {{}}; this.disconnect = function() {{}}; }}
-    global.MutationObserver = MutationObserver;
     global.window = {{ SMBeginnerDeckModal: {{ open: function(){{ global.__opened = true; }}, close: function(){{}} }} }};
     {_BEGINNER_DECK_JS}
     console.log(JSON.stringify(!!global.__opened));
     """
     res = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
-    return res.stdout.strip()
-
-
-@_needs_node
-def test_autoshow_wiring_fires_immediately_with_no_gate_modal_in_dom():
-    """Regression test for a second bug found in review: when #gate-modal
-    doesn't exist in the DOM at all (a build with no auth configured),
-    auth.js never calls render(), so sm:auth-changed never fires -- a
-    wiring that waits exclusively for that event would never show the deck
-    on such a build. beginner-deck.js must check for #gate-modal's absence
-    up front and call maybeAutoShow() immediately in that case, without
-    waiting for any event."""
-    assert _run_beginner_deck_no_gate_wiring_js() == "true"
-
-
-def _run_beginner_deck_late_load_js(gate_hidden):
-    """Exercises the real-DOM wiring for a THIRD bug found in browser
-    verification (Task 5 Step 5): auth.js's initial onAuthStateChange
-    callback can resolve -- running render() to full completion, including
-    its sm:auth-changed dispatch and its showModal() call -- before this
-    script even loads, several script tags later in the page. Measured
-    empirically: under 50ms, comfortably faster than script-tag load order
-    can guarantee. A wiring that only ever calls maybeAutoShow() from
-    inside an sm:auth-changed listener registered by THIS script would
-    miss that already-past dispatch and never show the deck at all.
-
-    This never dispatches sm:auth-changed. Instead it sets
-    global.window.SM_SIGNED_IN to a defined value up front, mirroring
-    auth.js's render() (auth.js:100-101: SM_SIGNED_IN is set immediately
-    before the dispatch) having already fully run by the time
-    beginner-deck.js loads -- the same signal stops.js already relies on
-    for this identical race (stops.js:82-84's `if (window.SM_SIGNED_IN)
-    load()`)."""
-    script = f"""
-    var gate = {{ hidden: {str(gate_hidden).lower()} }};
-    global.localStorage = {{ getItem: function(k) {{ return null; }}, setItem: function() {{}} }};
-    global.document = {{
-      getElementById: function(id) {{ return id === "gate-modal" ? gate : null; }},
-      querySelectorAll: function() {{ return []; }},
-      addEventListener: function() {{}},
-      removeEventListener: function() {{}},
-    }};
-    var moCallback = null;
-    function MutationObserver(cb) {{
-      moCallback = cb;
-      this.observe = function() {{}};
-      this.disconnect = function() {{ global.__disconnected = true; }};
-    }}
-    global.MutationObserver = MutationObserver;
-    global.window = {{
-      SM_SIGNED_IN: false,
-      SMBeginnerDeckModal: {{ open: function(){{ global.__opened = true; }}, close: function(){{}} }},
-    }};
-    {_BEGINNER_DECK_JS}
-    var openedImmediately = !!global.__opened;
-    var openedAfterFlip = null;
-    if (!openedImmediately && moCallback) {{
-      gate.hidden = true;
-      moCallback();
-      openedAfterFlip = !!global.__opened;
-    }}
-    console.log(JSON.stringify({{openedImmediately: openedImmediately, openedAfterFlip: openedAfterFlip}}));
-    """
-    res = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
-    return json.loads(res.stdout.strip())
-
-
-@_needs_node
-def test_autoshow_wiring_decides_immediately_when_auth_already_resolved_and_gate_hidden():
-    """Regression test for the third bug (see _run_beginner_deck_late_load_js's
-    docstring): render() already ran and left #gate-modal hidden (signed-in
-    reader, or guest_dismissed already set) by the time this script loaded --
-    the deck must open right away rather than waiting on an event that has
-    already fired and will not fire again."""
-    result = _run_beginner_deck_late_load_js(gate_hidden=True)
-    assert result["openedImmediately"] is True
-
-
-@_needs_node
-def test_autoshow_wiring_watches_gate_when_auth_already_resolved_and_gate_visible():
-    """Companion case: render() already ran and left #gate-modal VISIBLE
-    (first-time guest) by the time this script loaded. The deck must not
-    open immediately (that would collide with the still-open gate modal),
-    but must still open once the gate later closes."""
-    result = _run_beginner_deck_late_load_js(gate_hidden=False)
-    assert result["openedImmediately"] is False, "deck opened while the gate modal was still visible"
-    assert result["openedAfterFlip"] is True, "deck never opened once the gate modal closed"
+    assert res.stdout.strip() == "true"
 
 
 # ---------------------------------------------------------------------------
@@ -4164,70 +3570,6 @@ def test_next_click_on_a_non_last_step_does_not_mark_deck_dismissed():
     written by maybeAutoShow() (tests/test_hidden_and_first_visit.py)."""
     result = _run_beginner_deck_dismiss_js(final_step=1)
     assert result["deckDismissed"] is None
-
-
-# ---------------------------------------------------------------------------
-# Whole-branch review, Fix 4: the spec's fail-open branch -- if #gate-modal
-# exists (auth configured) but auth.js's OWN JS failed (missing #auth-root,
-# SMSupabase not loaded, a CDN failure) so render() never runs, SM_SIGNED_IN
-# stays undefined and sm:auth-changed never dispatches. Without a timeout
-# fallback the deck would wait forever for an event that will never fire.
-# ---------------------------------------------------------------------------
-
-def _run_beginner_deck_timeout_fallback_js():
-    """Uses node's REAL setTimeout/clearTimeout (not a simulated/advanced
-    clock -- there is no precedent for that in this file) and the real
-    2000ms fallback constant from beginner-deck.js, waiting a bit past it.
-    This is the one test in this suite allowed to cost real wall-clock time,
-    per the review finding -- it is specifically proving a timer fires."""
-    script = f"""
-    // #gate-modal present but stuck at its baked initial value (hidden) --
-    // exactly what a build with auth configured but a failed auth.js leaves
-    // behind: the template bakes it hidden, and nothing ever calls render()
-    // to change that.
-    var gate = {{ hidden: true }};
-    var domListeners = {{}};
-    global.localStorage = {{ getItem: function () {{ return null; }}, setItem: function () {{}} }};
-    global.document = {{
-      getElementById: function (id) {{ return id === "gate-modal" ? gate : null; }},
-      querySelectorAll: function () {{ return []; }},
-      addEventListener: function (type, fn) {{ (domListeners[type] = domListeners[type] || []).push(fn); }},
-      removeEventListener: function (type, fn) {{
-        domListeners[type] = (domListeners[type] || []).filter(function (f) {{ return f !== fn; }});
-      }},
-    }};
-    function MutationObserver(cb) {{ this.observe = function () {{}}; this.disconnect = function () {{}}; }}
-    global.MutationObserver = MutationObserver;
-    global.window = {{
-      // SM_SIGNED_IN deliberately absent -- stays undefined, as it would if
-      // auth.js's render() never ran.
-      SMBeginnerDeckModal: {{ open: function () {{ global.__opened = true; }}, close: function () {{}} }},
-      setTimeout: setTimeout,
-      clearTimeout: clearTimeout,
-    }};
-    // sm:auth-changed is never dispatched anywhere in this script.
-    {_BEGINNER_DECK_JS}
-
-    setTimeout(function () {{
-      console.log(JSON.stringify({{ opened: !!global.__opened }}));
-    }}, 2200);
-    """
-    res = subprocess.run(
-        ["node", "-e", script], capture_output=True, text=True, check=True, timeout=10
-    )
-    return json.loads(res.stdout.strip())
-
-
-@_needs_node
-def test_autoshow_wiring_fails_open_when_sm_auth_changed_never_fires():
-    """Fix 4 (whole-branch review): when #gate-modal exists but auth.js's own
-    JS failed -- so sm:auth-changed never dispatches -- the deck must still
-    auto-show eventually via the timeout fallback, not wait forever."""
-    result = _run_beginner_deck_timeout_fallback_js()
-    assert result["opened"] is True, (
-        "deck never auto-showed -- the timeout fallback did not fire (or "
-        "did not fail open) when sm:auth-changed never dispatched"
-    )
 
 
 # ---------------------------------------------------------------------------
@@ -4678,17 +4020,6 @@ def test_bar_is_suppressed_entirely_when_the_stop_frac_config_is_missing():
 # (data-theme-id) under its row, both of which the rebuilt rows carry.
 # ---------------------------------------------------------------------------
 
-def test_the_signed_in_upgrade_no_longer_disables_sorting():
-    root = Path(__file__).parent.parent / "dashboard"
-    for path in [*root.rglob("*.js"), *root.rglob("*.j2")]:
-        text = path.read_text()
-        assert "_leaderboardUpgraded" not in text, (
-            f"{path.name} still refers to the flag that used to turn sorting off")
-        assert "makeLeaderboardReadOnly" not in text, path.name
-    tpl = (root / "templates/index.html.j2").read_text()
-    body = tpl[tpl.index("function sortTable("):tpl.index("function _applyLeaderboardSort(")]
-    assert "return;" not in body, "sortTable() bails out again before it sorts"
-
 
 def _real_sort_scenario(rows_js: str, driver_js: str) -> dict:
     """Runs the template's real sortTable/_applyLeaderboardSort/reapply code over
@@ -4762,72 +4093,3 @@ def test_a_column_mixing_values_and_placeholders_sorts_consistently():
     assert out["asc"][:2] in (["d1", "d2"], ["d2", "d1"]), "placeholders are not grouped"
     assert out["asc"][2:] == ["n2", "n1", "n3"]
     assert out["desc"][:3] == ["n3", "n1", "n2"]
-
-
-@_needs_node
-def test_the_readers_chosen_sort_is_restored_but_an_untouched_board_is_left_alone():
-    rows = """[
-      mkRow("a", [mkCell("1"), mkCell("x"), mkCell("0.5")]),
-      mkRow("b", [mkCell("2"), mkCell("x"), mkCell("1.5")]),
-    ]"""
-    out = _real_sort_scenario(rows, """
-      var untouched = ids();
-      window.reapplyLeaderboardSort();          // no header clicked: nothing to restore
-      var afterNoClick = ids();
-      sortTable(2); sortTable(2);               // the reader sorts Composite descending
-      tbody.order = tbody.order.slice().reverse();   // the rebuild re-emits rank order
-      var rebuilt = ids();
-      window.reapplyLeaderboardSort();
-      console.log(JSON.stringify({untouched: untouched, afterNoClick: afterNoClick,
-                                  rebuilt: rebuilt, restored: ids()}));
-    """)
-    assert out["afterNoClick"] == out["untouched"]
-    assert out["restored"] == ["b", "a"], "the reader's Composite sort was not put back"
-    assert out["rebuilt"] != out["restored"]
-
-
-@_needs_node
-def test_the_upgrade_keeps_the_headers_sortable_and_restores_the_readers_sort():
-    """Runs the real auth.js upgrade against a stub DOM: the sortable headers are
-    left alone, and the page's sort/filter state is re-applied to the new rows."""
-    rescore = Path(__file__).parent.parent / "dashboard/assets/rescore.js"
-    out = _run_gate_modal_scenario(f"""
-        var calls = [], appended = [];
-        var th = makeEl("th");
-        th.style = {{cursor: ""}};
-        th.getAttribute = function () {{ return "0"; }};
-        th.removeAttribute = function (n) {{ calls.push("removeAttribute:" + n); }};
-        var tbody = makeEl("tbody");
-        tbody.appendChild = function (el) {{ appended.push(el); }};
-        document.querySelector = function (sel) {{
-          return sel === "#leaderboard-table tbody" ? tbody : null;
-        }};
-        document.querySelectorAll = function (sel) {{
-          return sel.indexOf("th[onclick]") !== -1 ? [th] : [];
-        }};
-        document.createElement = function () {{
-          return {{dataset: {{}}, setAttribute: function () {{}}, innerHTML: ""}};
-        }};
-        window.Rescore = global.Rescore = require({json.dumps(str(rescore))});
-        window.COHORTS = [{{region: "THEME", label: "Themes"}}];
-        window.applyFilters = function () {{ calls.push("applyFilters"); }};
-        window.reapplyLeaderboardSort = function () {{ calls.push("reapplyLeaderboardSort"); }};
-        sb.from = function () {{
-          var q = {{select: function () {{ return q; }}, order: function () {{ return q; }},
-                   then: function (f) {{ f({{data: [
-            {{scan_id: 1, run_at: "2026-10-14T00:00:00Z", region: "THEME", gics_sector: "Defense",
-              level_score: 1, change_score: 0.5, data_score: 0, composite: 1.2, rank: 1}},
-            {{scan_id: 1, run_at: "2026-10-14T00:00:00Z", region: "THEME", gics_sector: "Biotech",
-              level_score: -1, change_score: 0.1, data_score: 0, composite: -0.4, rank: 2}}
-          ], error: null}}); return q; }}}};
-          return q;
-        }};
-        authCallback("SIGNED_IN", {{user: {{email: "a@b.c"}}}});
-        console.log(JSON.stringify({{calls: calls, rows: appended.length,
-                                    cursor: th.style.cursor, flag: window._leaderboardUpgraded}}));
-    """)
-    assert out["rows"] == 2, "the live rows were not rebuilt"
-    assert out["calls"] == ["applyFilters", "reapplyLeaderboardSort"], (
-        f"expected filters then the reader's sort to be re-applied, got {out['calls']}")
-    assert out["cursor"] == "", "the sortable headers were restyled as inert"
-    assert "flag" not in out, "a read-only flag was set"   # undefined is dropped by JSON

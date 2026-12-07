@@ -121,16 +121,6 @@ def test_site_footer_meets_floor():
     assert _resolved_px(_rule_font_size(css, ".site-footer")) >= 12
 
 
-def test_gate_modal_continue_link_meets_floor():
-    css = _css("_chrome.css.j2")
-    assert _resolved_px(_rule_font_size(css, ".gate-modal-continue")) >= 12
-
-
-def test_lag_banner_button_meets_floor():
-    css = _css("_chrome.css.j2")
-    assert _resolved_px(_rule_font_size(css, ".lag-banner-btn")) >= 12
-
-
 def test_health_panel_meets_floor():
     css = _css("_health.css.j2")
     assert _resolved_px(_rule_font_size(css, ".health-panel")) >= 12
@@ -172,11 +162,6 @@ def test_auth_form_email_input_meets_floor():
 def test_auth_status_meets_floor():
     css = _css("_chrome.css.j2")
     assert _resolved_px(_rule_font_size(css, ".auth-status")) >= 12
-
-
-def test_lag_banner_meets_floor():
-    css = _css("_chrome.css.j2")
-    assert _resolved_px(_rule_font_size(css, ".lag-banner")) >= 12
 
 
 def test_alert_prefs_meets_floor():

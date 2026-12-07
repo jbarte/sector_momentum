@@ -52,16 +52,15 @@ def test_the_sign_in_button_is_one_of_the_elements_this_protects():
 
 # --- the walkthrough is shown once ----------------------------------------------------
 
-def _run(gate: str, modal: bool = True, dismissed: bool = False) -> str:
+def _run(modal: bool = True, dismissed: bool = False) -> str:
     script = f"""
     var storage = {{ deck_dismissed: {"'1'" if dismissed else 'null'} }};
     global.localStorage = {{
       getItem: function(k) {{ return storage[k] || null; }},
       setItem: function(k, v) {{ storage[k] = v; }},
     }};
-    var gate = {gate};
     global.document = {{
-      getElementById: function(id) {{ return id === "gate-modal" ? gate : null; }},
+      getElementById: function() {{ return null; }},
       querySelectorAll: function() {{ return []; }},
       addEventListener: function() {{}},
     }};
@@ -80,58 +79,14 @@ def _run(gate: str, modal: bool = True, dismissed: bool = False) -> str:
 
 @_needs_node
 def test_the_walkthrough_shows_itself_once_however_it_is_closed():
-    assert _run("null") == '[1,"1"]'
-
-
-@_needs_node
-def test_it_is_not_counted_as_seen_while_the_sign_in_gate_covers_the_page():
-    assert _run("{ hidden: false }") == "[0,null]"
+    assert _run() == '[1,"1"]'
 
 
 @_needs_node
 def test_it_is_not_counted_as_seen_when_there_was_no_dialog_to_open():
-    assert _run("null", modal=False) == "[0,null]"
+    assert _run(modal=False) == "[0,null]"
 
 
 @_needs_node
 def test_a_reader_who_has_seen_it_is_not_shown_it_again():
-    assert _run("null", dismissed=True) == '[0,"1"]'
-
-
-@_needs_node
-def test_a_slow_sign_in_does_not_get_the_walkthrough_opened_under_the_gate():
-    """The 2s fallback is for an auth.js that cannot run. When it is merely slow, the
-    deck must wait: the gate would open on top of it, one Escape would close both,
-    and the deck would already count as seen."""
-    script = f"""
-    var gate = {{ hidden: true }}, storage = {{}}, listeners = {{}}, opened = 0;
-    global.localStorage = {{
-      getItem: function (k) {{ return storage[k] || null; }},
-      setItem: function (k, v) {{ storage[k] = v; }},
-    }};
-    global.document = {{
-      getElementById: function (id) {{
-        return id === "gate-modal" ? gate : (id === "auth-root" ? {{}} : null);
-      }},
-      querySelectorAll: function () {{ return []; }},
-      addEventListener: function (type, fn) {{ (listeners[type] = listeners[type] || []).push(fn); }},
-      removeEventListener: function () {{}},
-    }};
-    function MutationObserver() {{ this.observe = function () {{}}; this.disconnect = function () {{}}; }}
-    global.MutationObserver = MutationObserver;
-    global.window = {{
-      SMSupabase: {{}},
-      SMBeginnerDeckModal: {{ open: function () {{ opened++; }}, close: function () {{}} }},
-      setTimeout: setTimeout, clearTimeout: clearTimeout,
-    }};
-    {_DECK_JS}
-    setTimeout(function () {{
-      var early = [opened, storage.deck_dismissed || null];
-      // auth.js finally renders, for a signed-in reader: the gate stays closed
-      (listeners["sm:auth-changed"] || []).slice().forEach(function (fn) {{ fn(); }});
-      setTimeout(function () {{ console.log(JSON.stringify([early, opened])); }}, 50);
-    }}, 2200);
-    """
-    res = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True, timeout=15)
-    assert res.stdout.strip() == "[[0,null],1]", res.stdout
-
+    assert _run(dismissed=True) == '[0,"1"]'

@@ -1,5 +1,4 @@
 """Tests for dashboard/health.py badge logic."""
-import re
 from pathlib import Path
 
 import pytest
@@ -438,87 +437,17 @@ class TestSameAsofStreakDisplay(_FooterRenderHelper):
         assert "shared with" not in self._prices_row(html)
 
 
-class TestHealthPanelGating:
-    """The lag-gating block re-caps every other per-scan data source
-    (all_scores_df, history_df, rrg_df, signals_df, sentiment_signals_df) to
-    the lagged scan a guest actually sees. health_row was never touched by
-    it -- get_latest_health(conn) ran once, unconditionally, before the gate
-    -- so a guest's health panel showed the TRUE latest scan's run_at (and,
-    once prices_asof/asof_spread_days were added, the true price as-of date)
-    regardless of the 7-day lag. Found in code review, 2026-08-23; same class
-    of leak the sentiment_signals_df re-fetch two lines below already exists
-    to prevent, with an explicit comment saying so.
+class TestSameAsofStreakWiring:
+    """same_asof_streak (2026-08-23 backlog: byte-identical scans, surfaced
+    not fixed) is computed from `latest_scan_id`. This class only pins that the
+    value is actually computed and actually reaches build_health_context, so a
+    future edit can't silently drop the wiring.
 
-    Source-scan, not a real build.py run: build.py's main body is a
-    procedural script with a live DB connection, not a unit-testable
-    function -- the same reason no other part of this gating block (the
-    sentiment_signals_df re-fetch it mirrors) has a behavioural test either.
+    Source-scan, not a real build.py run: build.py's main body is a procedural
+    script with a live DB connection, not a unit-testable function.
     """
 
     _BUILD_PY = Path(__file__).parent.parent / "dashboard" / "build.py"
-
-    def _gating_block(self) -> str:
-        """The `if lag_active and lb_scan_id is not None:` block, bounded by
-        INDENTATION rather than a fixed marker string. A first attempt used
-        "next line that doesn't start with whitespace" as the end -- but
-        this `if` sits inside a function, so almost every line for the rest
-        of that function is indented, and the match ran all the way to a
-        `print()` call near the very end of the file. Tracking the `if`
-        line's own indentation and stopping at the first non-blank line at
-        or below it is what actually bounds a Python block."""
-        lines = self._BUILD_PY.read_text().splitlines()
-        start = next(
-            i for i, l in enumerate(lines)
-            if l.strip() == "if lag_active and lb_scan_id is not None:"
-        )
-        if_indent = len(lines[start]) - len(lines[start].lstrip())
-        end = len(lines)
-        for i in range(start + 1, len(lines)):
-            stripped = lines[i].strip()
-            if not stripped:
-                continue
-            indent = len(lines[i]) - len(lines[i].lstrip())
-            if indent <= if_indent:
-                end = i
-                break
-        return "\n".join(lines[start:end])
-
-    def test_get_health_for_scan_is_imported(self):
-        """Scoped to the `from src.state import (...)` block specifically —
-        a substring check against the WHOLE file would still pass with the
-        import removed, because the function is also called later in the
-        gating block; confirmed by sabotage."""
-        text = self._BUILD_PY.read_text()
-        block = text.split("from src.state import (", 1)[1].split(")", 1)[0]
-        assert "get_health_for_scan" in block, (
-            "dashboard/build.py never imports get_health_for_scan — the "
-            "gated build has no way to ask for a specific scan's health"
-        )
-
-    def test_health_row_is_recapped_inside_the_gating_block(self):
-        block = self._gating_block()
-        assert "health_row" in block and "get_health_for_scan(conn, lb_scan_id)" in block, (
-            "health_row is not re-fetched for the lagged scan inside the "
-            "gating block — a guest's health panel would still show the "
-            "true latest scan's data regardless of the 7-day lag"
-        )
-
-
-class TestSameAsofStreakWiring:
-    """same_asof_streak (2026-08-23 backlog: byte-identical scans, surfaced
-    not fixed) is computed from `latest_scan_id`, which is already the final,
-    gating-resolved scan_id (`lb_scan_id` itself is never reassigned inside
-    the lag-gating block -- only the OTHER per-scan sources are re-capped
-    against it). So unlike health_row/rrg_df/signals_df, there is no
-    separate recap step to verify here; this class only pins that the value
-    is actually computed and actually reaches build_health_context, so a
-    future edit can't silently drop the wiring.
-
-    Source-scan, not a real build.py run -- same reasoning as
-    TestHealthPanelGating above.
-    """
-
-    _BUILD_PY = TestHealthPanelGating._BUILD_PY
 
     def test_get_same_asof_streak_is_imported(self):
         text = self._BUILD_PY.read_text()
@@ -531,7 +460,7 @@ class TestSameAsofStreakWiring:
         text = self._BUILD_PY.read_text()
         assert "get_same_asof_streak(conn, latest_scan_id)" in text, (
             "same_asof_streak is not computed from the final, "
-            "gating-resolved latest_scan_id"
+            "latest scan_id"
         )
 
     def test_same_asof_streak_reaches_build_health_context(self):
@@ -539,62 +468,6 @@ class TestSameAsofStreakWiring:
         assert "build_health_context(health_row, same_asof_streak=same_asof_streak)" in text, (
             "same_asof_streak is computed but never passed into "
             "build_health_context — the footer would never see it"
-        )
-
-
-class TestRrgHistoryGating:
-    """The RRG tab was empty for every guest. `rrg_df` was fetched with
-    `n_scans=6` (dashboard/build.py:284, before the gating block), then the
-    gating block filtered it down to `scan_id <= lb_scan_id` -- the same
-    shape as `all_scores_df`/`history_df` two lines above it. But those two
-    are fetched with `n_scans=20`, comfortably wider than the ~7-scan lag, so
-    the post-fetch filter still leaves rows. rrg_df's window (6) was
-    NARROWER than the lag (~7), so the filter discarded every row every
-    time -- not an edge case, the steady state. Found 2026-08-23 while
-    visually verifying an unrelated Plotly bump; confirmed live that
-    get_rrg_history(conn) returns 108 healthy rows with zero NaN, so the data
-    was fine and simply never reached the gated page.
-
-    Same gating block as TestHealthPanelGating above, reusing its
-    block-extraction helper (see that class's docstring for why block
-    extraction is indentation-bounded rather than marker-bounded, and why
-    this is a source-scan rather than a real build.py run).
-    """
-
-    _BUILD_PY = TestHealthPanelGating._BUILD_PY
-    _gating_block = TestHealthPanelGating._gating_block
-
-    def test_rrg_df_is_refetched_anchored_at_lb_scan_id_not_merely_filtered(self):
-        """Distinguishes a real fix from a no-op one: the naive-looking fix
-        of just filtering `rrg_df` again (`rrg_df[rrg_df["scan_id"] <=
-        lb_scan_id]`, unchanged from before) would still pass a check for
-        "some reference to lb_scan_id near rrg_df" without fixing anything --
-        the window it filters is still the wrong 6 scans. Requires the
-        window to be RE-FETCHED anchored at lb_scan_id, which is the only
-        change that can put overlapping rows back into rrg_df."""
-        block = self._gating_block()
-        assert "get_rrg_history(conn" in block and "end_scan_id=lb_scan_id" in block, (
-            "rrg_df is not re-fetched anchored at lb_scan_id inside the "
-            "gating block -- filtering the original 6-scan window can never "
-            "overlap a lag of ~7 scans, so the RRG tab renders empty for "
-            "every guest"
-        )
-        # The specific self-assignment shape this bug needs, not just "the
-        # call exists somewhere in the block" -- confirmed by sabotage that
-        # the call could exist without actually reaching rrg_df.
-        assert re.search(r"rrg_df\s*=\s*get_rrg_history\(", block), (
-            "get_rrg_history(...) is called in the gating block but its "
-            "result is not assigned back to rrg_df"
-        )
-
-    def test_get_rrg_history_is_imported(self):
-        """Scoped to the `from src.state import (...)` block -- a
-        whole-file substring check would still pass with the import
-        removed, since the name also appears at the call site."""
-        text = self._BUILD_PY.read_text()
-        block = text.split("from src.state import (", 1)[1].split(")", 1)[0]
-        assert "get_rrg_history" in block, (
-            "dashboard/build.py never imports get_rrg_history"
         )
 
 

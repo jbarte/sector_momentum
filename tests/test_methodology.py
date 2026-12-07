@@ -147,9 +147,8 @@ def test_rotation_illo_partial_markup():
 
 
 def test_modals_include_rotation_illo():
-    for page in ["index.html.j2", "_methodology.html.j2"]:
-        src = (_TPL_DIR / page).read_text(encoding="utf-8")
-        assert '_rotation_illo.html.j2' in src, page
+    src = (_TPL_DIR / "_methodology.html.j2").read_text(encoding="utf-8")
+    assert '_rotation_illo.html.j2' in src
 
 
 def test_guide_illo_bands_match_the_shipped_medium_preset():

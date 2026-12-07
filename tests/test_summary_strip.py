@@ -98,23 +98,12 @@ def test_track_record_cell_keeps_the_guide_reachable():
 
 
 def test_track_record_cell_has_an_outer_guard():
-    """The SPY/VIX version of this cell (Stage 4) had both an outer guard
-    (`{% if macro or auth %}`) and an inner one (`{% if macro %}`) hiding just
-    the chips. The 2026-09-05 track-record chip collapsed that to a single
-    outer guard (`{% if has_backtest or auth %}`): the chips' values are
-    always filled by renderHorizonStats() (an em dash when the horizon has no
-    live stats yet), so there is no server-rendered inner branch left to
-    guard. Without the outer guard, the eyebrow button (and its "what this
-    compares" trigger) would still render on a build with neither a backtest
-    artifact nor auth configured, with nothing beside it to explain — see the
-    old _header.html.j2 block this replaced, pre-Stage-4.
+    """Without the outer guard the eyebrow button (and its "what this compares"
+    trigger) would render on a build with no backtest artifact, with nothing
+    beside it to explain.
 
-    Strips Jinja comments before searching — a `{#- ... -#}` comment
-    explaining the guard sits directly above it and itself contains the
-    words "has_backtest"/"auth" in prose, which a naive substring check over
-    the raw text would satisfy even with the actual `{% if %}` tag removed
-    (caught live: this test passed against a sabotaged copy on the first
-    draft, for exactly that reason)."""
+    Strips Jinja comments before searching, so a comment mentioning the guard
+    cannot satisfy this."""
     start = INDEX.index('<div class="strip-cell" id="cell-track-record"')
     preceding = re.sub(r"\{#-.*?-#\}", "", INDEX[:start], flags=re.DOTALL)
     tags = list(re.finditer(r"\{%\s*(if|endif)\s*([^%]*)%\}", preceding))
@@ -124,8 +113,8 @@ def test_track_record_cell_has_an_outer_guard():
         "the last Jinja tag before #cell-track-record is `{% endif %}`, "
         "meaning no `{% if %}` block is still open — the cell is unguarded"
     )
-    assert "has_backtest" in last.group(2) and "auth" in last.group(2), (
-        "expected an `{% if has_backtest or auth %}`-shaped guard, found: "
+    assert last.group(2).strip() == "has_backtest", (
+        "expected an `{% if has_backtest %}` guard, found: "
         + last.group(0)
     )
 
@@ -151,13 +140,6 @@ def test_vs_acwi_label_matches_the_configured_benchmark():
         f"update strip_eyebrow_vs_bench"
     )
     assert "vs ACWI" in INDEX, "the hardcoded EN label this test pins is gone"
-
-
-def test_mark_live_targets_the_new_cell():
-    """Left pointing at #context-chips, markLive() silently takes its
-    .meta-cluster fallback and the Live chip lands back in the header."""
-    assert 'getElementById("context-chips")' not in AUTH
-    assert 'getElementById("market-context-chips")' in AUTH
 
 
 def test_eyebrow_labels_exist_for_all_three_cells():
@@ -240,19 +222,12 @@ def _todays_read_cell(html):
     return html[start:html.index('id="cell-buy-band"', start)]
 
 
-@_pytest.mark.parametrize("drift", ["rising", "falling", "flat"])
-def test_every_drift_sentence_is_rendered_but_only_the_current_one_shows(drift):
-    """All three sentences must be in the DOM so the live upgrade can switch
-    between them WITHOUT JS owning any prose (digest.py: every user-visible
-    word lives in this template). Exactly one may be visible -- a guest, who
-    never gets the upgrade, must still read one sentence, not three."""
+@_pytest.mark.parametrize("drift,sentence", [
+    ("rising", "is picking up"), ("falling", "keeps sliding"), ("flat", "is holding flat")])
+def test_only_the_current_drift_sentence_is_rendered(drift, sentence):
     cell = _todays_read_cell(_render_index({"lead_theme": "Shipping", "drift": drift}))
-    for d in ("rising", "falling", "flat"):
-        span = re.search(r'<span data-drift="%s"([^>]*)>' % d, cell)
-        assert span, f"no data-drift={d} sentence rendered"
-        assert ("hidden" in span.group(1)) == (d != drift), (
-            f"drift={drift}: the {d} sentence has the wrong visibility"
-        )
+    assert sentence in cell
+    assert cell.count("The bottom half") == 1
 
 
 def test_the_lead_theme_and_scan_facts_are_addressable():
@@ -268,20 +243,6 @@ def test_the_lead_theme_and_scan_facts_are_addressable():
         "scan id must be hookable in both the strip subline and .mobile-scan-meta"
     )
     assert html.count('<span class="scan-meta-date">2026-09-10</span>') == 2
-
-
-def test_the_upgrade_event_carries_the_live_rows():
-    """auth.js has the live rows; the page owns the strip. The event is the
-    seam between them, so it must carry the rows rather than make the page
-    re-query v_recent_scores."""
-    assert re.search(
-        r'new CustomEvent\("sm:leaderboard-upgraded",\s*\{\s*detail:\s*\{\s*rows:\s*latest',
-        AUTH,
-    ), "sm:leaderboard-upgraded no longer carries the live rows"
-
-
-def test_the_page_listens_for_the_upgrade():
-    assert "document.addEventListener('sm:leaderboard-upgraded', applyTodaysRead)" in INDEX
 
 
 def test_the_stale_no_scan_date_claim_is_gone():
@@ -359,64 +320,3 @@ def _live_rows(changes_by_theme):
                      "region": "THEME", "gics_sector": theme, "rank": i,
                      "change_score": change})
     return rows
-
-
-@_pytest.mark.skipif(_shutil.which("node") is None, reason="node not available")
-def test_upgrade_rewrites_the_cell_from_the_live_board():
-    """Behavioural, not source-pinned: runs the page's real handler against
-    the exact disagreement from the bug report -- baked AgTech/falling/#187,
-    live Shipping-led board with a rising bottom half."""
-    rows = _live_rows([("Shipping", 0.0), ("Cybersecurity", 0.0),
-                       ("AgTech & Food Innovation", 0.3), ("Biotech", 0.3)])
-    out = _run_apply_todays_read({"rows": rows})
-    assert out["lead"] == "Shipping"
-    assert out["visible"] == ["rising"], "exactly one drift sentence must show"
-    assert out["ids"] == ["195", "195"]
-    assert out["dates"] == ["2026-09-18", "2026-09-18"]
-
-
-@_pytest.mark.skipif(_shutil.which("node") is None, reason="node not available")
-def test_retired_cohort_rows_cannot_lead():
-    """v_recent_scores has no region filter and retired sector rows are still
-    in the table (see auth.js's COHORTS comment). The headline must be computed
-    from the rows the table actually renders, or a dead sector could lead."""
-    rows = _live_rows([("Shipping", 0.0), ("Biotech", 0.0)])
-    rows.insert(0, dict(rows[0], region="US", gics_sector="Technology", rank=0.5))
-    out = _run_apply_todays_read({"rows": rows})
-    assert out["lead"] == "Shipping"
-
-
-@_pytest.mark.skipif(_shutil.which("node") is None, reason="node not available")
-def test_an_upgrade_without_rows_leaves_the_baked_cell_alone():
-    """A dispatch with no detail must not blank the headline or write
-    'undefined' into the scan line -- leaving the baked cell is the honest
-    fallback."""
-    out = _run_apply_todays_read(None)
-    assert out["lead"] == "AgTech & Food Innovation"
-    assert out["visible"] == ["falling"]
-    assert out["ids"] == ["187", "187"]
-
-
-def test_no_other_script_queries_the_scan_line_hooks():
-    """applyTodaysRead() writes the scan id/date by class, so it must own those
-    classes outright. The first version used .scan-date, which
-    scan-history.js had been querying since before the command-bar rewrite
-    removed the last element carrying it -- dead code that the new spans
-    brought back to life: opening a past scan would have rewritten the
-    phone's scan line into "Scan #187 · Last scan: #150 · 2026-08-01", and
-    returning to the latest scan would have put the gated date back beside
-    the live scan id. Found in code review, 2026-09-18.
-
-    Reads the class names out of the handler itself, so a later rename is
-    still covered."""
-    fn = _extract_function(INDEX, "function applyTodaysRead(")
-    hooks = re.findall(r"document\.querySelectorAll\('\.([a-z0-9-]+)'\)", fn)
-    assert len(hooks) == 2, f"expected the scan id and date hooks, found {hooks}"
-    for js in sorted((ROOT / "dashboard" / "assets").glob("*.js")):
-        if js.name in ("plotly.min.js", "supabase.min.js"):
-            continue
-        text = js.read_text(encoding="utf-8")
-        for hook in hooks:
-            assert f".{hook}" not in text, (
-                f"{js.name} queries .{hook}, which applyTodaysRead() owns"
-            )

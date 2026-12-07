@@ -99,7 +99,6 @@
   width: 14em;
 }
 .auth-form .pill-button,
-.gate-modal .pill-button,
 .methodology-modal .pill-button { min-height: var(--control-h); }   /* incl. the alerts pop-up */
 .auth-status { color: var(--fg4); font-size: 12px; max-width: 16em; }
 .auth-status:empty { display: none; }
@@ -300,81 +299,8 @@
 }
 .site-footer a:hover { color: var(--brand-strong); }
 
-/* =========================================================
-   Content-gating: lag-notice banner
-   ========================================================= */
-.lag-banner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 10px 16px;
-  margin: 0 var(--space-7) var(--space-3);
-  background: var(--bg-inset);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  font-size: 12px;
-  color: var(--fg2);
-}
-.lag-banner[hidden] { display: none; }
-.lag-banner-text strong { color: var(--fg1); }
-.lag-banner-btn {
-  border: 1px solid var(--brand-strong);
-  color: var(--brand-strong);
-  background: transparent;
-  border-radius: var(--radius-pill);
-  min-height: var(--control-h);
-  padding: 0 var(--space-4);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.lag-banner-btn:hover { background: var(--brand-strong); color: var(--surface); }
-.lag-short { display: none; }
-.lag-banner-dismiss {
-  border: none;
-  background: transparent;
-  color: var(--fg4);
-  font: inherit;
-  font-size: 18px;
-  line-height: 1;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-}
-.lag-banner-dismiss:hover { color: var(--fg1); background: var(--bg-sunken); }
-
-/* =========================================================
-   Content-gating: landing modal
-   ========================================================= */
-.gate-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(3px);
-}
-.gate-modal-overlay[hidden] { display: none; }
-.gate-modal {
-  max-width: 420px;
-  width: 100%;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-3);
-  padding: 28px 26px;
-  text-align: center;
-}
 /* Pop-up headings: the display font at 600, like every other heading (they were
    Inter 700). */
-.gate-modal h2,
 .methodology-modal h2,
 .guide-modal h2 {
   font-family: var(--font-display);
@@ -382,30 +308,6 @@
   letter-spacing: var(--ls-heading);
   color: var(--fg1);
 }
-.gate-modal h2 { margin: 0 0 8px; font-size: 18px; }
-.gate-modal p { margin: 0 0 18px; color: var(--fg2); font-size: 13px; }
-/* Inside the modal the form is static (not the header dropdown), so reset the
-   absolute positioning the .auth-form rule applies in the command bar. */
-.gate-modal-form {
-  position: static;
-  justify-content: center;
-  flex-wrap: wrap;
-  box-shadow: none;
-  padding: 0;
-  border: none;
-  background: transparent;
-  margin-bottom: 14px;
-}
-.gate-modal-continue {
-  border: none;
-  background: transparent;
-  color: var(--fg4);
-  font: inherit;
-  font-size: 12px;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.gate-modal-continue:hover { color: var(--fg2); }
 
 /* =========================================================
    Methodology reference modal
@@ -573,16 +475,14 @@
 }
 
 /* =========================================================
-   Modal illustration — rotation arcs (gate + methodology)
+   Modal illustration — rotation arcs (methodology)
    ========================================================= */
 .modal-illo-band {
   overflow: hidden;
   background: linear-gradient(160deg, var(--bg-inset) 0%, var(--bg-sunken) 100%);
 }
 .methodology-modal .modal-illo-band { margin: -28px -30px 18px; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
-.gate-modal .modal-illo-band        { margin: -28px -26px 18px; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
 .modal-illo { display: block; width: 100%; height: 120px; }
-.gate-modal .modal-illo { height: 104px; }
 /* keep the methodology close button above the band */
 .methodology-close { z-index: 1; }
 

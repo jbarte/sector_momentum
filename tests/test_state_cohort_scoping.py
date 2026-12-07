@@ -61,26 +61,21 @@ _SECTOR_READERS = [
     ("get_scan_history", {}),
     ("get_rrg_history", {}),
     ("get_signals_for_latest_scan", {}),
-    ("get_signals_for_scan", {"scan_id": 1}),
     ("get_sentiment_signals_for_latest_scan", {}),
-    ("get_sentiment_signals_for_scan", {"scan_id": 1}),
     ("load_last_scan", {}),
 ]
 
 # (reader name, extra kwargs, expected exact params tuple) for the same
 # readers. Pins each reader's params POSITIONALLY, not just by membership —
-# `_FakeCursor.fetchone`/`fetchall` always report scan_id=1, so the two
-# scan-id readers (get_signals_for_scan's explicit scan_id and
-# load_last_scan's looked-up MAX(scan_id)) both expect a leading 1. The two
+# `_FakeCursor.fetchone`/`fetchall` always report scan_id=1, so
+# load_last_scan's looked-up MAX(scan_id) expects a leading 1. The two
 # "latest scan" readers route through `_latest_scan_query`, which has no
 # leading scan-id/n_scans param — the region list is the only param.
 _SECTOR_READERS_PARAMS = [
     ("get_scan_history", {}, (10, list(state.DEFAULT_REGIONS))),
     ("get_rrg_history", {}, (6, list(state.DEFAULT_REGIONS))),
     ("get_signals_for_latest_scan", {}, (list(state.DEFAULT_REGIONS),)),
-    ("get_signals_for_scan", {"scan_id": 1}, (1, list(state.DEFAULT_REGIONS))),
     ("get_sentiment_signals_for_latest_scan", {}, (list(state.DEFAULT_REGIONS),)),
-    ("get_sentiment_signals_for_scan", {"scan_id": 1}, (1, list(state.DEFAULT_REGIONS))),
     ("load_last_scan", {}, (1, list(state.DEFAULT_REGIONS))),
 ]
 

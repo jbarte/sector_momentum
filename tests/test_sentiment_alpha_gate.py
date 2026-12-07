@@ -61,7 +61,7 @@ def test_the_client_side_rescore_engine_is_gone():
 
 
 def test_the_rendered_leaderboard_has_no_ranking_control():
-    from tests.test_badge_gating import _render_index
+    from tests.test_badge_rules import _render_index
     html = _render_index()
     for needle in ('id="sentiment-toggle"', 'id="sentiment-weight"', "rank-settings",
                    "Include sentiment in ranking"):

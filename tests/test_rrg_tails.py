@@ -91,10 +91,8 @@ def test_one_themes_missing_reading_does_not_bring_back_the_others_replays():
 
 
 def test_build_fetches_the_rrg_window_as_wide_as_the_history_window():
-    """Both fetches -- the live one and the guest one anchored at lb_scan_id --
-    must be HISTORY_SCANS wide, or a weekend leaves fewer than
+    """The fetch must be HISTORY_SCANS wide, or a weekend leaves fewer than
     RRG_TAIL_SCANS distinct scans to draw."""
     src = (ROOT / "dashboard" / "build.py").read_text()
     assert "get_rrg_history(conn, n_scans=HISTORY_SCANS)" in src
-    assert "get_rrg_history(conn, n_scans=HISTORY_SCANS, end_scan_id=lb_scan_id)" in src
     assert "get_rrg_history(conn, n_scans=6" not in src

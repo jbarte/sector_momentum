@@ -28,19 +28,19 @@ def _theme_scores():
 
 def test_top_level_shape_and_metadata():
     d = build_data_export(_theme_rows(), _theme_scores(), scan_id=412, scan_date="2026-07-23 06:00 UTC",
-                          lagged=False, generated_at="2026-07-23T06:00:00Z")
+                          generated_at="2026-07-23T06:00:00Z")
     # 2 since the config block (2026-09-19). Additive: every v1 key is unchanged.
-    assert d["schema_version"] == 2
+    assert d["schema_version"] == 3
     assert d["generated_at"] == "2026-07-23T06:00:00Z"
     assert d["scan_id"] == 412
     assert d["scan_date"] == "2026-07-23 06:00 UTC"
-    assert d["lagged"] is False
+    assert "lagged" not in d
     assert len(d["themes"]) == 1
 
 
 def test_raw_numeric_types_and_nan_to_null():
     d = build_data_export(_theme_rows(), _theme_scores(), scan_id=1, scan_date="x",
-                          lagged=True, generated_at="t")
+                          generated_at="t")
     semis = next(t for t in d["themes"] if t["theme"] == "Semiconductors")
     assert semis["rank"] == 1 and isinstance(semis["rank"], int)
     assert semis["composite"] == 0.61 and isinstance(semis["composite"], float)
@@ -49,12 +49,12 @@ def test_raw_numeric_types_and_nan_to_null():
     assert semis["sentiment"] is None            # NaN -> None
     assert semis["trajectory"] == "flat"
     assert semis["setup"] is None
-    assert d["lagged"] is True
+    assert "lagged" not in d
 
 
 def test_themes_render_even_with_empty_scores_df():
     d = build_data_export(_theme_rows(), pd.DataFrame(), scan_id=1, scan_date="x",
-                          lagged=False, generated_at="t")
+                          generated_at="t")
     t = d["themes"][0]
     assert t["theme"] == "Semiconductors"
     assert t["rank"] == 1
@@ -64,15 +64,15 @@ def test_themes_render_even_with_empty_scores_df():
 
 def test_output_is_json_serializable():
     d = build_data_export(_theme_rows(), _theme_scores(), scan_id=1, scan_date="x",
-                          lagged=False, generated_at="t")
+                          generated_at="t")
     text = json.dumps(d)                         # must not raise
-    assert '"schema_version": 2' in text
+    assert '"schema_version": 3' in text
     assert "NaN" not in text
 
 
 def test_scan_id_none_is_null():
     d = build_data_export([], pd.DataFrame(),
-                          scan_id=None, scan_date="x", lagged=False, generated_at="t")
+                          scan_id=None, scan_date="x", generated_at="t")
     assert d["scan_id"] is None
     assert d["themes"] == []
 
@@ -137,13 +137,13 @@ def test_config_leaks_nothing_derived_from_a_scan():
 
 def test_config_is_attached_when_given():
     d = build_data_export(_theme_rows(), _theme_scores(), scan_id=1, scan_date="x",
-                          lagged=True, generated_at="t", config=_config())
-    assert d["schema_version"] == 2
+                          generated_at="t", config=_config())
+    assert d["schema_version"] == 3
     assert d["config"]["cohorts"] == ["THEME"]
     assert json.loads(json.dumps(d))["config"]["default_horizon"] == default_horizon().key
 
 
 def test_config_is_omitted_when_not_given():
     d = build_data_export(_theme_rows(), _theme_scores(), scan_id=1, scan_date="x",
-                          lagged=True, generated_at="t")
+                          generated_at="t")
     assert "config" not in d

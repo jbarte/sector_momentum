@@ -73,7 +73,7 @@ def _horizon_ctx_far_future(dumps=json.dumps):
 
 
 def _render_badge_suffix_html(tmp_path):
-    """Render a real dashboard page with an ungated leaderboard (badges_gated
+    """Render a real dashboard page with a leaderboard (badges
     =False, so no sign-in is needed) and one row ranked #1 -- inside every
     configured horizon's top_n, so window.Rescore.badgeFor() classifies it
     'entry' with holdings 'unknown' (the plain-band path, positions.js is not
@@ -121,7 +121,6 @@ def _render_badge_suffix_html(tmp_path):
         signals_list=[], plotly_bundle="assets/plotly.min.js",
         backtest_json=json.dumps({}), backtest_metrics=[], has_backtest=False,
         rotation_json=json.dumps([]), has_rotations=False,
-        badges_gated=False,
     ))
 
     assets_dir = tmp_path / "assets"
@@ -501,15 +500,6 @@ def test_a_readers_own_sort_glides_the_rows_through_flip_once(page):
     assert _first_rank(page) != before, "the sort itself must still happen"
     page.evaluate("() => sortTable(2)")
     assert page.evaluate("() => window.__flips") == [rows, rows]
-
-
-def test_the_signed_in_rebuild_re_applying_a_sort_does_not_glide(page):
-    """reapplyLeaderboardSort puts back a sort the reader already chose after the
-    rows were rebuilt; animating rows the reader never moved would be noise."""
-    page.evaluate("() => sortTable(2)")
-    page.evaluate(_SPY_FLIP)
-    page.evaluate("() => window.reapplyLeaderboardSort()")
-    assert page.evaluate("() => window.__flips") == []
 
 
 def test_sorting_still_works_if_motion_js_did_not_load(page):

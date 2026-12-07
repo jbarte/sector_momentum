@@ -93,13 +93,3 @@ def test_the_leaderboard_guide_has_no_market_context_pointer_left():
     index = (_TPL / "index.html.j2").read_text()
     assert "the US market's distance from its" not in index
     assert "Market context chips" not in index
-
-
-def test_the_live_chip_is_explained():
-    """It was a plain "Live" word with no tooltip and no explanation."""
-    auth = (_ROOT / "dashboard" / "assets" / "auth.js").read_text()
-    assert 'chip.setAttribute("title", "Showing the latest scan")' in auth
-    # And it lands with the chips it belongs to, not loose in the meta cluster.
-    # Stage 4 moved those into the summary strip; markLive()'s host lookup
-    # follows them, or it silently takes its .meta-cluster fallback.
-    assert 'getElementById("market-context-chips")' in auth

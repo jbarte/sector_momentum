@@ -75,9 +75,6 @@ def test_the_walkthrough_keeps_one_height_on_every_slide():
 
 # --- layout -----------------------------------------------------------------
 
-def test_the_guest_banner_has_the_page_side_margin():
-    assert "var(--space-7)" in _rule(_css("_chrome.css.j2"), ".lag-banner")
-
 
 def test_opening_a_row_does_not_move_the_columns():
     body = _rule(_css("_tables.css.j2"), ".breakdown-inner")

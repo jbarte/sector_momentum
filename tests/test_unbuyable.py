@@ -18,7 +18,7 @@ import yaml
 
 from dashboard.breakdown import _build_instruments_html
 from src.backtest import strategy
-from src.universe import is_unbuyable, unbuyable_keys, unbuyable_names
+from src.universe import is_unbuyable, unbuyable_keys
 
 _PROJECT_ROOT = Path(__file__).parent.parent
 _THEMES = yaml.safe_load((_PROJECT_ROOT / "config/themes.yaml").read_text())
@@ -213,20 +213,6 @@ def test_a_buyable_theme_still_lists_its_ucits_row():
     assert "etf-card" in html
 
 
-def test_unbuyable_list_comes_from_config_not_the_rendered_rows():
-    """The signed-in leaderboard is rebuilt from the DB and learns buyability
-    only from this list. The baked rows are LAGGED, so on a build where gating
-    caps the bake before a theme entered the universe (13 rows vs 18 live, as on
-    2026-08-10) a rows-derived list is empty — and the marker disappears on the
-    one path that actually shows the theme.
-    """
-    assert unbuyable_names(_THEMES) == ["Shipping"]
-    # The trap, reproduced: no row mentions Shipping, config still must.
-    lagged_rows = [{"sector": "Semiconductors"}, {"sector": "Biotech"}]
-    assert not [r for r in lagged_rows if r["sector"] in unbuyable_names(_THEMES)]
-    assert unbuyable_names(_THEMES), "config-sourced list must not depend on rows"
-
-
 def test_built_page_carries_the_unbuyable_list():
     """End-to-end: whatever the lag did to the row set, the page ships the flag."""
     built = _PROJECT_ROOT / "docs/index.html"
@@ -286,11 +272,3 @@ def test_scorecard_does_not_vouch_for_prompts_it_never_shows():
     reader is never given."""
     src = (_PROJECT_ROOT / "dashboard/badges.py").read_text()
     assert 'if setup == "entry" and not is_unbuyable(region, sector, themes_cfg):' in src
-
-
-def test_signed_in_rebuild_matches_on_region_too():
-    """auth.js mirrors src/universe.is_unbuyable. A bare-name match there would
-    flag a same-named row in another cohort."""
-    js = (_PROJECT_ROOT / "dashboard/assets/auth.js").read_text()
-    assert 'r.region === "THEME"' in js
-    assert "window.UNBUYABLE" in js

@@ -737,8 +737,7 @@ def _live_horizon_stats(backtests_dir: str, today: date | None = None) -> dict[s
     curve date each was measured from), "as_of": str | None, "stale": bool}}
     from backtests/summary.json's live measured metrics.
 
-    `today` is injectable so the staleness flag is testable, matching
-    dashboard/gating.py::_pick_lagged_scan's `now` parameter.
+    `today` is injectable so the staleness flag is testable.
 
     A second, independent read of the same artifact _build_backtest_context
     loads above: that function pre-formats these same numbers into display

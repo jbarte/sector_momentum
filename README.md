@@ -43,9 +43,9 @@ switching preset visibly moves them. They appear only while the table is sorted
 by rank — under any other sort the band is not contiguous, so a single line
 could not separate in-band from out.
 
-The badges themselves are a **signed-in feature** and combine the band with the
-holdings you have marked: `Enter` only for something you do not own, `Hold` for
-anything you own that is still inside the band, `Exit` once it leaves.
+Signed in, the badges combine the band with the holdings you have marked: `Enter`
+only for something you do not own, `Hold` for anything you own that is still
+inside the band, `Exit` once it leaves. Signed out they show the band alone.
 
 A **sentiment** score (FinBERT over GDELT headlines) is computed and shown on
 its own page, but it is **experimental and moves nothing** — it is excluded from the
@@ -63,7 +63,7 @@ Copy `.env.example` to `.env` and fill in:
 |---|---|
 | `DATABASE_URL` | Supabase Postgres connection string (direct, port 5432) |
 | `SUPABASE_SERVICE_KEY` | Service-role key for the private `db-backups` Storage bucket. Optional for local dev — backups degrade gracefully without it |
-| `SUPABASE_PUBLISHABLE_KEY` | Browser-side login. Publishable by design — the data is protected by RLS/grants, not key secrecy. **Unset means the whole signed-in tier silently disappears**: no sign-in, no Enter/Hold/Exit badges, no held-position stars, no alerts. `dashboard/build.py` logs nothing when it is simply absent, so a dashboard that looks merely feature-poor is usually this |
+| `SUPABASE_PUBLISHABLE_KEY` | Browser-side login. Publishable by design — the data is protected by RLS/grants, not key secrecy. **Unset means the whole signed-in tier silently disappears**: no sign-in, no held-position stars, no stop markers, no alerts. `dashboard/build.py` logs nothing when it is simply absent, so a dashboard that looks merely feature-poor is usually this |
 | `TIINGO_API_KEY` | Optional. Price fallback used for a ticker only when yfinance returns nothing for it. Unset means yfinance only. Free tier is personal-use, so the prices it returns are never published |
 
 ## Dev commands

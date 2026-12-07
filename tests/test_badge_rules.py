@@ -1,13 +1,8 @@
-"""The Enter/Hold/Exit badge: gated behind sign-in, and action-aware.
+"""The Enter/Hold/Exit badge: baked for everyone, and action-aware.
 
-Two separate guarantees, both easy to break silently:
-
-1. **Gating.** `setup` reaches the reader through three channels — the rendered
-   span, the row's `data-setup` attribute (which the filter chips read), and
-   `data.json`'s theme rows. Suppressing only the span leaves the other two.
-2. **Action-awareness.** The label depends on the band AND on whether the reader
-   holds the theme. That rule lives in rescore.js (one writer, four callers), so
-   it is exercised here under Node rather than re-implemented in Python.
+The label depends on the band AND on whether the reader holds the theme. That
+rule lives in rescore.js (one writer), so it is exercised here under Node rather
+than re-implemented in Python.
 """
 import json
 import re
@@ -23,7 +18,7 @@ _RESCORE_JS = _PROJECT_ROOT / "dashboard" / "assets" / "rescore.js"
 
 
 # ---------------------------------------------------------------------------
-# Gating — the build must not bake a badge into the guest page
+# The baked page
 # ---------------------------------------------------------------------------
 
 def _rows():
@@ -72,109 +67,27 @@ def _leaderboard_row_tags(html: str) -> list[str]:
     return re.findall(r"<tr class=\"leaderboard-row\"[^>]*>", html)
 
 
-def test_gated_build_bakes_no_badge_and_no_setup_attribute():
-    """With gating on, build.py sets row['setup'] = None for every row."""
-    rows = [{**r, "setup": None} for r in _rows()]
-    html = _render_index(leaderboard_rows=rows, badges_gated=True)
-
-    # Match the element, not the class name — the stylesheet and the guide prose
-    # both mention .setup-badge and neither is a leak.
-    assert '<span class="setup-badge' not in html, \
-        "a badge span was baked into the gated leaderboard"
-    tags = _leaderboard_row_tags(html)
-    assert len(tags) == 2
-    for tag in tags:
-        assert 'data-setup=""' in tag, \
-            f"data-setup leaks the badge to the filter chips: {tag}"
+def test_the_build_bakes_the_badge_with_or_without_sign_in():
+    """Signed out is the same board: an auth-configured build bakes the badges a
+    local one does. applyHorizonBadges() then rewrites them from holdings -- see
+    test_unknown_holdings_falls_back_to_the_band_not_to_silence."""
+    for auth in (None, {"url": "https://x.supabase.co", "key": "k"}):
+        html = _render_index(auth=auth, auth_config_json="{}")
+        assert '<span class="setup-badge entry">▲ Enter</span>' in html
+        assert '<span class="setup-badge exit">▼ Exit</span>' in html
+        tags = _leaderboard_row_tags(html)
+        assert any('data-setup="entry"' in t for t in tags)
+        assert any('data-setup="exit"' in t for t in tags)
 
 
-def test_ungated_build_renders_the_badge():
-    """No auth configured (a local build) keeps badges for everyone.
-
-    This only proves the BAKE. applyHorizonBadges() then runs over these rows on
-    load and could strip them — see
-    test_unknown_holdings_falls_back_to_the_band_not_to_silence for the half
-    that keeps them.
-    """
-    html = _render_index(badges_gated=False)
-    assert '<span class="setup-badge entry">▲ Enter</span>' in html
-    assert '<span class="setup-badge exit">▼ Exit</span>' in html
-    tags = _leaderboard_row_tags(html)
-    assert any('data-setup="entry"' in t for t in tags)
-    assert any('data-setup="exit"' in t for t in tags)
-
-
-def test_missing_badges_gated_key_gates_rather_than_leaks():
-    """A dropped context key must cost the feature, not publish it.
-
-    Jinja renders an undefined name as falsy, so the obvious
-    `{{ 'true' if badges_gated else 'false' }}` would emit `false` — i.e. NOT
-    gated — the day someone removes the key from build.py's context.
-    """
-    html = _render_index()                       # badges_gated deliberately absent
-    assert "var BADGES_GATED = true;" in html
-
-
-def test_build_passes_badges_gated_into_the_page_context():
-    """The template reads BADGES_GATED but the JS-var guard test only scans
-    `{{ x | safe }}` assignments, so this key has no other coverage."""
-    build_text = (_PROJECT_ROOT / "dashboard" / "build.py").read_text()
-    assert '"badges_gated": badges_gated' in build_text
-    assert "badges_gated = lag_active" in build_text
-
-
-def test_in_buy_band_is_computed_even_when_badges_are_gated():
-    """The highlighted rank badge is NOT a signed-in feature and must survive
-    gating.
-
-    It regressed the moment it was introduced: `_compute_setup` also sets
-    `in_buy_band`, but build.py only called it on the ungated branch, so the
-    shipped (gated) build rendered every rank badge unhighlighted while the
-    buy-band cut line was drawn right below the fourth row — the exact
-    disagreement this replaced the hardcoded `rank <= 3` to fix.
-
-    Asserted against build.py's structure because the bug was in which branch
-    the call sat on, not in _compute_setup itself.
-    """
-    build_text = (_PROJECT_ROOT / "dashboard" / "build.py").read_text()
-    needle = "_compute_setup(row, _default_horizon, universe_size=len(leaderboard_rows))"
-    call = build_text.index(needle)
-    gate = build_text.index('if badges_gated:\n            row["setup"] = None')
-    assert call < gate, (
-        "_compute_setup must run before the gate, or in_buy_band is never set "
-        "on a gated build"
-    )
-    assert build_text.count(needle) == 1, (
-        "two call sites means one of them can drift behind the gate again"
-    )
-
-
-def test_gated_row_still_marks_the_buy_band():
-    """End to end through the template: gated rows carry no setup but do carry
-    the highlight."""
-    rows = _rows()
-    for row in rows:
-        row["setup"] = None
-    rows[0]["in_buy_band"] = True
-    html = _render_index(leaderboard_rows=rows, badges_gated=True)
-    # rank 1 also picks up the `rank-1` ring class, so match the prefix rather
-    # than the whole attribute.
-    assert 'class="rank-badge in-buy-band' in html
-    # The in-band left rail on the rank cell tracks the same fact.
-    assert 'class="rank-cell in-band-rail"' in html
-    assert 'data-setup=""' in html
-    # No BAKED badge span. The literal "setup-badge" also appears in the page's
-    # JavaScript, which builds them at runtime, so match the rendered markup.
-    assert '<span class="setup-badge' not in html
-
-
-def test_gating_suppresses_setup_before_data_json_is_built():
-    """data.json's theme rows are spread from leaderboard_rows, so gating has to
-    happen where setup is computed, not at render time."""
-    build_text = (_PROJECT_ROOT / "dashboard" / "build.py").read_text()
-    gate = build_text.index("if badges_gated:\n            row[\"setup\"] = None")
-    theme_rows = build_text.index("theme_rows = [")
-    assert gate < theme_rows, "setup is gated after data.json's rows are derived"
+def test_only_the_badge_pass_writes_badge_markup():
+    """Four code paths used to emit their own badge span and had already drifted.
+    Everything else must delegate rather than grow another copy."""
+    for path in sorted((_PROJECT_ROOT / "dashboard" / "assets").glob("*.js")):
+        if path.name.endswith(".min.js"):
+            continue
+        assert not re.search(r"""(class=\\?["']|className\s*=\s*["'])setup-badge""", path.read_text()), \
+            f"{path.name} renders its own badge again — use applyHorizonBadges()"
 
 
 # ---------------------------------------------------------------------------
@@ -269,15 +182,6 @@ def test_badge_pass_carries_the_suffix_on_a_dedicated_attribute():
         "a stale data-suffix from a prior render can persist onto a badge with no suffix"
 
 
-def test_only_the_badge_pass_writes_badge_markup():
-    """Four code paths used to emit their own badge span and had already drifted
-    (the rescore path was still on the pre-band heuristic). Everything else must
-    delegate rather than grow a fifth copy."""
-    for path in [_PROJECT_ROOT / "dashboard" / "assets" / "auth.js"]:
-        assert "setup-badge" not in path.read_text(), \
-            f"{path.name} renders its own badge again — use applyHorizonBadges()"
-
-
 def _badge_for(rank, state, is_held, top_n=5, buffer=3, universe=_TEST_UNIVERSE):
     buffer_frac = buffer / universe
     script = f"""
@@ -327,14 +231,6 @@ def test_positions_records_a_failed_holdings_read():
     assert "loadFailed = true" in src, "a failed holdings read is indistinguishable from owning nothing"
     assert "function holdingsState()" in src
     assert 'if (!signedIn || loadFailed) return "unknown";' in src
-
-
-def test_filter_group_has_an_explicit_hidden_rule():
-    """`.filter-group { display: flex }` is an author rule and beats the UA
-    stylesheet's `[hidden] { display: none }`, so setting the `hidden` property
-    alone leaves the chips on screen for guests."""
-    css = (_TPL_DIR / "css" / "_tables.css.j2").read_text()
-    assert ".filter-group[hidden] { display: none; }" in css
 
 
 @pytestmark_node
