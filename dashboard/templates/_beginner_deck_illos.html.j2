@@ -14,10 +14,7 @@
     macro call can.
 
     illo_buy_band's highlighted-bar count is LIVE (default_horizon_top_n),
-    not a fixed number -- deliberately, to not repeat _guide_illo.html.j2's
-    own drift bug (its comment claims "top_n 5" while the live Medium
-    preset is 4; see BACKLOG.md / the beginner-deck spec's "Related
-    findings"). The other three illustrations state no specific counts or
+    not a fixed number, so it cannot drift from the live preset. The other three illustrations state no specific counts or
     percentages at all, so they have nothing to drift. #}
 
 {% macro illo_buy_band(top_n) %}

@@ -24,11 +24,11 @@
 {% include '_header.html.j2' %}
 
 <main id="main-content" tabindex="-1">
-{#- Summary strip (Stage 4). Three cells framing the board before the reader
+{#- Summary strip. Three cells framing the board before the reader
     reaches the table. Cell B is EMPTY here on purpose: buy-band membership
     depends on the active horizon, which is client-side state, so it is filled
     by renderBuyBand() from the table's live DOM — the same read-projection
-    pattern Stage 3's renderMobileCards() uses, for the same reason. -#}
+    pattern renderMobileCards() uses, for the same reason. -#}
 <section class="summary-strip" aria-label="Scan summary">
   {% if todays_read %}
   <div class="strip-cell" id="cell-todays-read">
@@ -63,11 +63,8 @@
             data-guide="guide_body_track_record"
             aria-label="Performance vs benchmark — what this compares">
       {#- No .cc-info glyph span here: .tab-guide-btn::before (_guides.css.j2)
-          already supplies the ⓘ, and .tab-guide-btn:hover colours it. The
-          SPY/VIX button this replaced carried both and rendered the glyph
-          TWICE ("ⓘ Market context ⓘ") -- a pre-existing bug inherited when
-          this cell was built, caught 2026-09-05 by looking at the rendered
-          page rather than the markup. -#}
+          already supplies the ⓘ, and .tab-guide-btn:hover colours it. Adding
+          the span as well renders the glyph twice. -#}
       <span class="cc-label">vs ACWI</span>
     </button>
     {% endif %}
@@ -220,11 +217,9 @@
     <table id="leaderboard-table">
       <thead>
         <tr>
-          {#- "Data" was dropped 2026-08-12 (the composite IS the data score);
-              "Sentiment" was dropped 2026-08-19
-              with the 6-column restructure — sentiment is experimental and excluded from
-              the ranking, so the column was "—" in every row. Level and Change
-              merged into one stacked-bar cell in the same change. -#}
+          {#- No "Data" column (the composite IS the data score) and no
+              "Sentiment" column (experimental and excluded from the ranking).
+              Level and Change share one stacked-bar cell. -#}
           <th scope="col" onclick="sortTable(0)" data-col="0" tabindex="0">#</th>
           <th scope="col" onclick="sortTable(1)" data-col="1" tabindex="0">Theme</th>
           <th scope="col" onclick="sortTable(2)" data-col="2" tabindex="0">Composite</th>

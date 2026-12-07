@@ -25,7 +25,7 @@ def _css(name: str) -> str:
 def _phone_block() -> str:
     """The 'Phone first screen' @media (max-width: 600px) block of _responsive.css.j2."""
     css = _css("_responsive.css.j2")
-    start = css.index("Phone first screen (spec 2026-11-16")
+    start = css.index("   Phone first screen\n")
     start = css.index("@media (max-width: 600px) {", start)
     end = css.index("Touch targets", start)
     return css[start:end]

@@ -175,14 +175,9 @@ tbody td:nth-child(n+4) {
   font-size: 12px;
 }
 /* Only the glyph (↑↑/↑/→/↓/↓↓) is meant to be monospace; the word ("surging",
-   "rising", ...) is body text. Kept explicit rather than left to inheritance:
-   this badge renders in three different containers — the theme cell (a table
-   <td>) and a .leaderboard-card on mobile — and it
-   used to sit in the last column, under `tbody td:nth-child(n+4)`, which sets
-   the whole cell to --font-mono and silently made the word mono too. That
-   column is gone and the theme cell sets no such font, so this rule is now
-   defensive rather than corrective. It stays because the next container to
-   host the badge may well set a font of its own. */
+   "rising", ...) is body text. Set explicitly rather than inherited: the badge
+   renders in more than one container (the theme cell, a .leaderboard-card on
+   mobile), and any of them may set a mono font of its own. */
 .traj-word {
   font-family: var(--font-body);
 }
@@ -197,8 +192,7 @@ tbody td:nth-child(n+4) {
    Leaderboard row breakdown
    ========================================================= */
 /* Row hover lives with the other tbody rules above
-   (`tbody tr.leaderboard-row:hover`). The `.chevron` rule that used to sit
-   here went with the element: the row itself is the disclosure control now. */
+   (`tbody tr.leaderboard-row:hover`). The row itself is the disclosure control. */
 .leaderboard-row { cursor: pointer; }
 /* A chevron at the right of the theme cell says the row opens, and turns over when it
    does. The row is the disclosure control (aria-expanded is already kept in step), and
@@ -233,9 +227,8 @@ tbody td:nth-child(n+4) {
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-md);
 }
-/* The opened row (spec 2026-11-16-phone-first-screen-and-opened-row, part 4b): the
-   composite as one line, Level and Change side by side, the UCITS fund as a card.
-   It replaced a monospace block with a drawn tree (└─ ├─). */
+/* The opened row: the composite as one line, Level and Change side by side,
+   the UCITS fund as a card. */
 .bd-summary { margin-bottom: var(--space-4); }
 .bd-formula {
   margin: 0;
@@ -506,18 +499,12 @@ tbody td:nth-child(n+4) {
 .rp-lock[hidden] { display: none; }
 /* Band boundaries — where the active horizon cuts the leaderboard.
    ---------------------------------------------------------------
-   The Horizon selector claims to "set the Enter/Exit band", but on a book held
-   at the top of the table every preset renders the same badges, so the control
-   looked inert (see BACKLOG). These rows make the band itself visible, so
-   switching preset always moves something the eye can see.
-
-   2026-08-20 redesign: replaced the invisible border-bottom-on-the-row-above
-   approach (a coloured line only, no label — undiscoverable without already
-   knowing the horizon preset's top_n/exit rank) with actual inserted, labelled
-   rows. applyBandBoundaries() (index.html.j2) inserts/removes these; nothing
-   here toggles visibility, the row is either in the DOM or it isn't. The old
-   #band-legend swatch legend is gone too — redundant now that the rows
-   self-label. */
+   The Horizon selector sets the Enter/Exit band, but on a book held at the top
+   of the table every preset renders the same badges, so the control can look
+   inert. These labelled rows make the band itself visible, so switching preset
+   always moves something the eye can see. applyBandBoundaries()
+   (board-band.js) inserts/removes them; nothing here toggles visibility, the
+   row is either in the DOM or it isn't. */
 .band-cut-row td {
   padding: 10px 12px 8px;
   border-top: none;
@@ -585,9 +572,8 @@ tbody td:nth-child(n+4) {
    only supplies a plain fallback colour for the rare case color-mix() fails
    to parse: an invalid inline background-color declaration is dropped
    entirely by the browser, letting this class rule's own colour show
-   through untouched. Lives in the trailing "To stop" column (.stop-cell);
-   it sat inline in the theme cell until 2026-09-12, which is why the
-   margin-left below is overridden there. */
+   through untouched. Lives in the trailing "To stop" column (.stop-cell),
+   which overrides the margin-left below. */
 .stop-distance {
   display: inline-flex;
   align-items: center;
@@ -615,8 +601,7 @@ tbody td:nth-child(n+4) {
   white-space: nowrap;
 }
 
-/* The "To stop" column (added 2026-09-12 when the bar moved out of the theme
-   cell). Sized to its content rather than sharing the table's flexible
+/* The "To stop" column. Sized to its content rather than sharing the table's flexible
    width: it is empty for guests, for readers without stop-loss alerts on,
    and for any theme they do not hold, so it must not take space from the
    columns that always have something in them.
@@ -758,12 +743,8 @@ tbody td:nth-child(n+4) {
 /* Curated three-chip subset in the always-visible Controls row (spec
    Screen 1 item 5) — its own values, not .filter-chip's: a more prominent
    row gets slightly larger padding (5px 12px vs. 3px 10px). */
-/* margin-left: auto is what actually right-aligns this in .horizon-row
-   (a plain flex-wrap row with no justify-content) — found in whole-branch
-   review: the class comment and BACKLOG.md both already claimed this was
-   right-aligned, but nothing enforced it. Measured live: an 811px gap
-   between .control-chips's own right edge and the row's at 1280px before
-   this fix. */
+/* margin-left: auto is what right-aligns this in .horizon-row (a plain
+   flex-wrap row with no justify-content). */
 .control-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .control-chip {
   border: 1px solid var(--border);

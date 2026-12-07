@@ -14,18 +14,15 @@
   </div>
   <div class="meta-cluster">
     {#- The scan-date block below exists only on pages sharing this header
-        without their own summary strip — today that is the Sentiment page
-        (code review, 2026-08-23: the guard used to be duplicated on the
-        conditional inside the block, which a future third segment could
-        silently opt into by half-editing; it is now checked once here
-        instead). The auth block that follows is a sibling, not nested here —
-        it renders on every segment, guarded only by `auth`. -#}
+        without their own summary strip — today that is the Sentiment page.
+        The guard is checked once, here. The auth block that follows is a
+        sibling, not nested here — it renders on every segment, guarded only
+        by `auth`. -#}
     {% if active_segment != "sectors" %}
     {#- index.html.j2's summary strip prints the scan id/date on desktop via
         .strip-subline; sentiment.html.j2 has no strip of its own, so without
-        this row the Sentiment page showed no scan date anywhere on desktop
-        once data WAS present — the 2026-08-22 fix only covered the empty
-        state. Own condition (scan_date alone): a build with no auth
+        this row the Sentiment page would show no scan date on desktop.
+        Own condition (scan_date alone): a build with no auth
         configured still has a scan to name. Hidden at/below 600px —
         .mobile-scan-meta already covers the row there (see
         _responsive.css.j2's paired boundary). -#}
