@@ -264,12 +264,14 @@ def test_main_copies_both_script_lists():
 
 def test_every_listed_script_exists_in_source():
     """_copy_scripts skips a missing file, so a rename in source would ship a
-    page that 404s the script. supabase.min.js is the one exception: the build
-    fetches it from SUPABASE_JS_CDN rather than committing it."""
+    page that 404s the script. The two vendor bundles are the exception: the
+    build fetches them from their CDNs (gitignored), so a fresh checkout such
+    as CI's does not have them."""
     from dashboard.build import AUTH_SCRIPTS, PUBLIC_SCRIPTS
     assets = _PROJECT_ROOT / "dashboard" / "assets"
+    fetched = {"plotly.min.js", "supabase.min.js"}
     missing = [n for n in PUBLIC_SCRIPTS + AUTH_SCRIPTS
-               if n != "supabase.min.js" and not (assets / n).is_file()]
+               if n not in fetched and not (assets / n).is_file()]
     assert not missing, f"listed in build.py but not in dashboard/assets/: {missing}"
 
 
