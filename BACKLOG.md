@@ -678,6 +678,16 @@ dashboard's drill-down tab covers most of the need.
 
 # Done
 
+- **Code comments say why, not when (2026-12-07,
+  `refactor/trim-history-comments`).** Comments across the dashboard
+  scripts, templates, CSS and Python no longer narrate who found what in which
+  review, what the code used to do, or dated spec and BACKLOG pointers; each
+  keeps the constraint or reason it exists for. Comment-only (a script checked
+  every file for non-comment changes); one test anchored on a comment's
+  wording now anchors on the heading alone. Left on purpose: test docstrings,
+  the schema-version log in `data_export.py`, user-facing methodology prose,
+  and CLI help strings.
+
 - **The board's JavaScript lives in asset files (2026-12-07,
   `refactor/board-scripts`).** The ~1,700-line inline `<script>` in
   `index.html.j2` moved to seven files in `dashboard/assets/` (`tabs.js` and

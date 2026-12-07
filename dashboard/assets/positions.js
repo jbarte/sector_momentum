@@ -24,19 +24,12 @@
     if (el) { el.textContent = msg; }
   }
 
-  /* The refusal's VISIBLE counterpart for a touch device. announceLive()
-   * above writes to #sm-live-region, which is .sr-only -- invisible by
-   * design, for screen readers only. The `title` attribute the caller also
-   * sets needs a hover-dwell no touch device ever produces. Without this, a
-   * blocked tap on a phone produces no visible change at all -- exactly the
-   * "reads as a broken page" failure this whole mechanism exists to avoid.
+  /* The refusal's VISIBLE counterpart for a touch device, which never shows
+   * the `title` tooltip and cannot see the screen-reader announcement.
    *
-   * Lives in the review panel (#rp-block-note, _review_panel.html.j2), not
-   * on the star itself: the star that was actually tapped can be the
-   * (mobile-hidden) TABLE row's button a card tap was forwarded to (see
-   * _renderMobileCardsNow()'s card-to-table click forwarding in
-   * board-cards.js) -- a flash on that element would be invisible on the
-   * exact devices this fixes for. The panel is on screen either way. */
+   * Shown in the review panel (#rp-block-note), not on the star: a card tap
+   * is forwarded to the hidden table row's star (board-cards.js), so a flash
+   * there would be invisible on a phone. */
   function showBlockNote(msg) {
     var el = document.getElementById("rp-block-note");
     if (!el) return;
@@ -57,12 +50,9 @@
 
   // Row identity: classify by cohort (data-region), not by which name
   // attribute happens to be present. Rows in the THEME cohort are themes
-  // regardless of whether data-sector or the legacy data-theme is set;
-  // everything else is a sector keyed by its region. The build (index.html.j2)
-  // sets data-region + data-sector on every row, including THEME ones — data-theme only
-  // exists as a fallback for any pre-unification markup that still sets it.
-  // Anything else (region headers, breakdown rows) yields null and is
-  // skipped.
+  // regardless of whether data-sector or the older data-theme is set;
+  // everything else is a sector keyed by its region. Anything else (region
+  // headers, breakdown rows) yields null and is skipped.
   function itemForRow(tr) {
     if (tr.dataset.region === "THEME") {
       return { item_type: "theme", region: "", name: tr.dataset.sector || tr.dataset.theme };
@@ -82,12 +72,10 @@
     loadPromise = sb.from("positions").select("item_type, region, name")
       .then(function (res) {
         held = new Set();
-        // Still fail-open for the ★ toggles, but RECORD the failure. An empty
-        // set is indistinguishable from "owns nothing", and the badge rule now
-        // depends on holdings: silently treating a failed read as "owns
-        // nothing" would delete every ▼ Exit badge for someone who does hold
-        // things. holdingsState() reports it so the badge pass can fall back
-        // to the plain band instead.
+        // Still fail-open for the ★ toggles, but RECORD the failure: treating
+        // a failed read as "owns nothing" would delete every ▼ Exit badge.
+        // holdingsState() reports it so the badge pass falls back to the plain
+        // band instead.
         if (res.error || !res.data) { loadFailed = true; return held; }
         res.data.forEach(function (r) {
           held.add(rowKey(r.item_type, r.region, r.name));
@@ -120,11 +108,8 @@
   }
 
   /* position-warn (the ⚠ on a holding that has gone to Exit) is NOT set here.
-   * It is the same fact as the Exit badge — only a held theme can be badged
-   * "exit" now — so the badge pass owns both and they cannot disagree. This
-   * file used to derive it independently by looking for a rendered
-   * .setup-badge.exit, which meant it silently read whatever the previous
-   * badge pass had left behind. */
+   * It is the same fact as the Exit badge, so the badge pass owns both and
+   * they cannot disagree. */
   function applyRowState(tr, isHeld) {
     tr.classList.toggle("position-held", isHeld);
     var btn = tr.querySelector(".position-toggle");
@@ -206,9 +191,8 @@
    *   "ready"   holdings are known — label Enter vs Hold from them
    *   "loading" signed in, request in flight — badge nothing rather than
    *             flash "Enter" on a theme the reader actually holds
-   *   "unknown" no session or the read failed — fall back to the plain band,
-   *             which is what the page did before holdings existed. Showing a
-   *             possibly-irrelevant Exit beats hiding a real one. */
+   *   "unknown" no session or the read failed — fall back to the plain band.
+   *             Showing a possibly-irrelevant Exit beats hiding a real one. */
   function holdingsState() {
     if (!signedIn || loadFailed) return "unknown";
     return held ? "ready" : "loading";

@@ -1,21 +1,11 @@
-/* Pure stop-distance math: no DOM, no Supabase, no window.SUPABASE_CONFIG --
- * deliberately kept OUTSIDE the config-gated IIFE below, as its own
- * top-level `var`, so it is reachable under node for testing (see
- * tests/test_dashboard_js.py) even when no Supabase config exists at all.
- * Declared with `var` (not just assigned onto `window`) for the same
- * reason beginner-deck.js's module is: a bare `SMStopDistance` identifier
- * must resolve both in a classic browser <script> tag and under this
- * file's own node test harness, which stubs `window` as a disconnected
- * plain object rather than aliasing it to the real global. */
+/* Pure stop-distance math: no DOM, no Supabase. Kept outside the
+ * config-gated IIFE below, as a top-level `var`, so node tests can reach it
+ * without any Supabase config (their `window` stub is a plain object). */
 var SMStopDistance = (function () {
   // drawdown is <= 0 (e.g. -0.07); stopFrac is > 0 (e.g. 0.12). Clamped to
-  // [0, 1]: a position that fell hard between two scans can already be
-  // well past its stop by the time this reading was taken (a scan's own
-  // breaching reading is written to this same table before the latch
-  // takes over -- see src/alerts.py's collect_stop_events), so an
-  // unclamped value could exceed 100% and overflow the bar. Guarded
-  // against stopFrac <= 0 defensively, even though
-  // src.horizons.trailing_stop_frac() guarantees 0 < val < 1 in production.
+  // [0, 1]: a position that fell hard between two scans can already be past
+  // its stop by the time this reading was taken (see src/alerts.py's
+  // collect_stop_events), and the bar must not overflow.
   function computeProximity(drawdown, stopFrac) {
     if (!stopFrac || stopFrac <= 0) { return 0; }
     var p = drawdown / -stopFrac;
@@ -24,11 +14,8 @@ var SMStopDistance = (function () {
 
   // Two segments, so the midpoint (p = 0.5) is a dark, theme-aware neutral
   // (var(--fg1)) rather than the muddy brown a direct var(--up)->var(--down)
-  // mix produces in this palette -- see the design spec's colour table
-  // (notes/specs/2026-09-11-stop-distance-indicator-design.md).
-  // Colour is redundant encoding, never the sole signal: the number beside
-  // the bar (stops.js's decorate()) carries the same information in
-  // greyscale or for a colour-blind reader.
+  // mix produces in this palette. Colour is never the only signal: the
+  // number beside the bar carries the same information.
   function proximityColor(p) {
     if (p <= 0.5) {
       return "color-mix(in srgb, var(--fg1) " + Math.round(p * 200) + "%, var(--up))";
@@ -63,13 +50,8 @@ if (typeof window !== "undefined") { window.SMStopDistance = SMStopDistance; }
 
   var sb = window.SMSupabase;
   var stopFrac = window.SM_TRAILING_STOP_FRAC;
-  // computeProximity() already returns 0 for a falsy/zero/invalid stopFrac
-  // (defensive on ITS side), but a 0-proximity bar still RENDERS -- at 0%
-  // fill in pure var(--up) (green), asserting "nowhere near its stop" for a
-  // position whose real proximity is simply unknown. Checked once here
-  // (stopFrac is a module-wide constant, not per-row) and used by decorate()
-  // to skip the bar entirely rather than render a fill that asserts
-  // something false.
+  // Without a valid stop fraction the bar is skipped: a 0% green bar would
+  // assert "nowhere near its stop" when that is unknown.
   var hasValidStopFrac = typeof stopFrac === "number" && isFinite(stopFrac) && stopFrac > 0;
 
   function rowKey(itemType, region, name) {
@@ -86,10 +68,8 @@ if (typeof window !== "undefined") { window.SMStopDistance = SMStopDistance; }
   // Builds the bar shown INSTEAD OF the chip, for a starred, opted-in
   // position that has not yet breached. The FILL width is proportional
   // (SMStopDistance.computeProximity); the NUMBER beside it is the real
-  // drawdown, in the same unit the breach chip already uses -- deliberately
-  // NOT the proximity percentage, so the displayed number never drops at
-  // the exact instant a position breaches (see the design spec's "The
-  // number is the actual drawdown" section).
+  // drawdown, in the same unit as the breach chip -- not the proximity
+  // percentage, so the number never jumps when a position breaches.
   function buildDistanceEl(row) {
     var pct = Math.abs(Math.round(100 * Number(row.drawdown)));
     var p = SMStopDistance.computeProximity(Number(row.drawdown), stopFrac);
@@ -102,10 +82,8 @@ if (typeof window !== "undefined") { window.SMStopDistance = SMStopDistance; }
     var fill = document.createElement("span");
     fill.className = "stop-distance-fill";
     fill.style.width = Math.round(p * 100) + "%";
-    // An inline background-color the browser can't parse (color-mix()
-    // unsupported) is dropped ENTIRELY, leaving the class rule's own
-    // fallback colour (var(--fg4)) in place -- see _tables.css.j2's
-    // .stop-distance-fill comment.
+    // Where color-mix() is unsupported the browser drops this inline colour
+    // and the class rule's fallback (var(--fg4)) applies.
     fill.style.backgroundColor = SMStopDistance.proximityColor(p);
     track.appendChild(fill);
 
@@ -116,12 +94,8 @@ if (typeof window !== "undefined") { window.SMStopDistance = SMStopDistance; }
     wrap.appendChild(track);
     wrap.appendChild(label);
 
-    // window.SM_TRAILING_STOP_FRAC can be absent on a broken deploy (Task 3's
-    // contract, not this module's own guarantee) -- computeProximity() above
-    // already guards that defensively (returns 0), but stopPct is built
-    // straight from stopFrac with no such guard, so an absent config would
-    // render "...closes NaN% below peak." Degrade by omitting that sentence
-    // instead of ever showing "NaN".
+    // Omit the alert sentence rather than print "NaN%" if the stop fraction
+    // is missing.
     var stopPct = Math.round(100 * stopFrac);
     var hasStopPct = isFinite(stopPct);
     wrap.title = "Currently " + pct + "% below its peak since you starred it, as of "
@@ -144,22 +118,10 @@ if (typeof window !== "undefined") { window.SMStopDistance = SMStopDistance; }
 
       if (!stop && !distance) { tr.classList.remove("position-stopped"); return; }
 
-      // Both the bar and the chip live in the dedicated .stop-cell (the
-      // trailing "To stop" column), not in the name cell they used to share
-      // with the badges. Aligning them in one column is the whole point of
-      // that column: inline, each bar started after a variable-length theme
-      // name, so no two were comparable at a glance.
-      //
-      // The chip moves WITH the bar rather than staying behind: the two are
-      // one mutually-exclusive status slot (a row shows exactly one), and
-      // leaving the chip in the name cell would blank this column on
-      // breached rows -- the rows it matters most for.
-      //
-      // Rows built before this column existed, or by a path that omits the
-      // cell, simply get nothing: no fallback into cells[1], because a bar
-      // appearing in the name cell on some rows and the column on others is
-      // worse than it being absent. Every current builder emits the cell
-      // (index.html.j2, scan-history.js).
+      // The bar and the chip share the "To stop" column (.stop-cell), one
+      // status slot per row, so the bars line up and can be compared. A row
+      // without that cell gets nothing; every builder emits it (index.html.j2,
+      // scan-history.js).
       var cell = tr.querySelector(".stop-cell");
       if (!cell) return;
 
@@ -178,33 +140,18 @@ if (typeof window !== "undefined") { window.SMStopDistance = SMStopDistance; }
       }
 
       tr.classList.remove("position-stopped");
-      // window.SM_TRAILING_STOP_FRAC missing/invalid on a broken deploy
-      // (Task 3's contract, not this module's own guarantee) must leave the
-      // cell exactly as it already is -- matching this module's own
-      // fail-open contract -- rather than render a bar that reads as
-      // "nowhere near its stop" when that isn't actually known.
+      // Fail open: no valid stop fraction, no bar (see hasValidStopFrac).
       if (!hasValidStopFrac) return;
       var bar = buildDistanceEl(distance);
       cell.appendChild(bar);
     });
   }
 
-  // Each query is caught and normalized to a safe {data: null} shape BEFORE
-  // Promise.all sees it -- Promise.all itself rejects (skipping BOTH
-  // results) the instant either promise rejects, which would otherwise mean
-  // a missing position_stop_distance table (mid-deploy, before the
-  // migration is applied) could silently kill the EXISTING breach chip too.
+  // Each query is normalized to a safe {data: null} shape BEFORE Promise.all
+  // sees it, so one failing query cannot take the other's result with it.
   //
-  // Deliberately `.then(onFulfilled, onRejected)`, NOT `.catch(...)`: the
-  // real supabase-js query builder returned by `sb.from(...).select(...)`
-  // (dashboard/assets/supabase.min.js) is a bare thenable -- it implements
-  // `.then()` but has no `.catch()`/`.finally()` and is not `instanceof
-  // Promise`. Calling `.catch` directly on it throws a SYNCHRONOUS
-  // TypeError before Promise.all is ever entered, which silently disabled
-  // this module entirely (both the bar AND the pre-existing breach chip).
-  // `.then(ok, err)` works identically whether the input is a real Promise
-  // or a catch-less thenable -- see
-  // tests/test_dashboard_js.py::test_safe_query_lets_the_other_query_succeed_when_one_rejects.
+  // `.then(ok, err)`, not `.catch(...)`: the supabase-js query builder is a
+  // bare thenable with no `.catch()`, and calling it throws synchronously.
   function safeQuery(promise) {
     return promise.then(
       function (res) { return res; },

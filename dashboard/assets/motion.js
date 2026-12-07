@@ -1,4 +1,4 @@
-// Discreet motion for the dashboard (spec 2026-11-08 § 3). Every effect asks
+// Discreet motion for the dashboard. Every effect asks
 // allowed() first, so a reader with Reduce Motion gets the end state at once.
 // Only transform and opacity ever animate, so nothing re-lays out.
 (function () {

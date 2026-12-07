@@ -177,9 +177,8 @@ def send_personal_alerts(conn, scan_date: str, events: list[dict],
 def _load_themes_cfg() -> dict:
     """config/themes.yaml, or {} if it cannot be read.
 
-    Fail-open: without it, unbuyable themes stop being suppressed, which is the
-    pre-2026-08-10 behaviour — worse than ideal but not worse than an alert
-    pipeline that raises.
+    Fail-open: without it, unbuyable themes are not suppressed — worse than
+    ideal, but not worse than an alert pipeline that raises.
     """
     try:
         import yaml
@@ -205,8 +204,7 @@ def collect_stop_events(conn, prices: dict, themes_cfg: dict) -> dict[str, list[
     before the migration is applied) rolls back and returns nothing.
 
     Also upserts a LIVE reading (position_stop_distance) for every
-    evaluated, not-yet-breached position -- see
-    notes/specs/2026-09-11-stop-distance-indicator-design.md.
+    evaluated, not-yet-breached position.
     Skipped for an already-latched position (the `if key in latched`
     guard above runs before this), since the chip owns that row from here on.
     """
@@ -322,17 +320,8 @@ def send_alerts(conn, scan_date: str, prices: dict | None = None) -> None:
     if not topic and not prefs:
         return
 
-    # ONE cohort, ONE query. Until 2026-09-07 this also called
-    # `get_scan_history(conn, n_scans=TRAJECTORY_WINDOW)` into a variable
-    # named `sector_history` and ran detection over both -- a fossil from
-    # when US/EU sectors were a separate cohort. `get_theme_scan_history` IS
-    # `get_scan_history(regions=("THEME",))`, and DEFAULT_REGIONS became
-    # ("THEME",) when the sector cohorts were retired on 2026-08-05, so the
-    # two calls had silently become identical and every event was detected
-    # and appended TWICE. Every push notification went out double-length for
-    # a month; the tests missed it because they mock the two functions
-    # separately and gave the theme one an empty frame, which is a shape
-    # production never has. See test_events_are_not_duplicated_across_cohorts.
+    # ONE cohort, ONE query: a second history read over the same rows would
+    # detect every event twice (see test_events_are_not_duplicated_across_cohorts).
     theme_history = get_theme_scan_history(conn, n_scans=TRAJECTORY_WINDOW)
 
     # Read here rather than threaded in from the caller: send_alerts is

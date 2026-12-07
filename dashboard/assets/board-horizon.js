@@ -26,10 +26,8 @@ function renderHorizonStats(key, animate) {
   var universeSize = document.querySelectorAll(
     '#leaderboard-table tr.leaderboard-row[data-rank]'
   ).length;
-  // trades_per_year / median_holding_days are read live from
-  // backtests/summary.json at build time (2026-08-31 churn-figure-honesty
-  // fix), not from config — a preset with no committed backtest track
-  // shows an em dash rather than "NaN".
+  // trades_per_year / median_holding_days come from backtests/summary.json at
+  // build time, not from config; a preset with no backtest shows an em dash.
   set('hz-held', h.top_n);
   set('hz-exit', Rescore.exitRank(h, universeSize));
   set('hz-hold', h.median_holding_days == null
@@ -51,8 +49,7 @@ function renderHorizonStats(key, animate) {
   setChip('tr-m1', 'tr-m1-chip', h.m1);
   setChip('tr-m12', 'tr-m12-chip', h.m12);
   // Staleness is surfaced, never hidden: a silently absent element reads as
-  // "deliberately off", which is how a FinBERT outage passed unnoticed for
-  // 10 scans. Shows the as-of date inline once the artifact is old.
+  // "deliberately off". Shows the as-of date inline once the track is old.
   var staleEl = document.getElementById('tr-stale');
   if (staleEl) {
     staleEl.hidden = !h.track_stale;
@@ -106,10 +103,8 @@ function renderReviewPanel() {
   // this default rather than whatever a previous render left it as.
   doneBtn.hidden = true;
 
-  // review_dates bakes only 6 dates from build time. CI rebuilds daily so this
-  // should never fire in production -- but a dashboard left unbuilt for six
-  // months would otherwise render "Next review · " with an empty date, which
-  // reads as a broken page rather than a stale one. Say so plainly instead.
+  // review_dates bakes only 6 dates. A page left unbuilt past the last one
+  // says so plainly rather than render "Next review · " with no date.
   if (!status.due && !status.nextDate) {
     headline.textContent = 'Review calendar is out of date — rebuild the dashboard.';
     countEl.textContent = '';
@@ -290,20 +285,13 @@ function initHorizonSelect() {
       window._rpDrawCheck = true;      // the next render draws the check in
       ackReview(currentHorizon().key);
       var next = currentReviewStatus().nextDate;
-      // lock()'s `state` is only set inside its own .then() (fail-safe by
-      // design -- Task 5) -- so the panel's own lock checkbox has to wait on
-      // that resolution too, same as the checkbox's own handler just below,
-      // or it renders unchecked for a beat right after the reader clicked Done.
+      // lock() sets its state only once the write resolves, so the panel
+      // re-renders after that, or the checkbox shows unchecked for a beat.
       var p = (window.SMBookLock && next)
         ? window.SMBookLock.lock(next, currentHorizon().key)
         : null;
-      // Same refresh function on BOTH success and failure: lock()/unlock()
-      // deliberately propagate a write rejection rather than swallowing it
-      // (Task 5), so a `.then(refresh)` with no rejection handler would skip
-      // `refresh` entirely on a failed write -- leaving the checkbox/count
-      // showing the OPTIMISTIC state the click asked for, not the real one
-      // SMBookLock actually holds. Passing `refresh` as both arguments
-      // re-syncs the UI from actual state either way.
+      // Refresh on success AND failure: lock()/unlock() propagate a failed
+      // write, and the UI must show what SMBookLock really holds.
       Promise.resolve(p).then(_refreshLockUI, _refreshLockUI);
     });
   }

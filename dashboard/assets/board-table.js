@@ -6,12 +6,8 @@ function toggleBreakdown(id) {
   var bdRow = document.getElementById('bd-' + id);
   var row   = document.querySelector('.leaderboard-row[data-theme-id="' + id + '"]');
   if (!bdRow) return;
-  // Accordion: one open breakdown at a time. Without this a reader could
-  // expand every theme and then had to collapse each one by hand -- asked
-  // for 2026-08-25. Reuses _collapseBreakdown() rather than clearing the
-  // class here, so the "close a panel from outside its own toggle" rule
-  // (which also has to reset aria-expanded on the row) lives in exactly one
-  // place; applyFilters() has always used it for the same purpose.
+  // Accordion: one open breakdown at a time. _collapseBreakdown() also resets
+  // the row's aria-expanded, as applyFilters() relies on too.
   if (!bdRow.classList.contains('open')) {
     Array.prototype.forEach.call(
       document.querySelectorAll('.breakdown-row.open'), function (other) {
@@ -115,10 +111,7 @@ function clearFilters() {
   _filterState = { setup: [], trend: [], thresholds: [] };
   // NOT scoped to the disclosed filter bar's id — .control-chip lives
   // outside it and must be reset too, or Clear would leave a curated chip
-  // pressed. Shares _setChipPressed with _syncChipState below rather than
-  // toggling classList/aria-pressed inline a second time — found in
-  // whole-branch review, this used to be its own independent copy of the
-  // same two-line toggle.
+  // pressed.
   var chips = document.querySelectorAll('[data-filter-group][data-filter-value]');
   Array.prototype.forEach.call(chips, function (c) { _setChipPressed(c, false); });
   applyFilters();
@@ -137,13 +130,8 @@ function setFilterBarVisible(visible) {
 
 // Every element sharing a data-filter-group/data-filter-value pair reflects
 // the SAME toggle — a curated .control-chip in the always-visible row and
-// its counterpart .filter-chip inside the disclosed full set. Called after
-// state changes so neither view can show a pressed state the other
-// disagrees with.
-// The one place that toggles a chip's own visual pressed state — both
-// _syncChipState (a single group/value pair) and clearFilters (every
-// chip at once) call this rather than each keeping an independent copy
-// of the same classList/aria-pressed toggle.
+// its counterpart .filter-chip inside the disclosed full set — so the two
+// views never disagree about what is pressed.
 function _setChipPressed(el, active) {
   el.classList.toggle('active', active);
   el.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -246,7 +234,7 @@ function _applyLeaderboardSort() {
 
     // Column 3 (Level / Change) holds two numbers in one cell's text, which
     // the generic innerText-parse below cannot disambiguate — read the
-    // explicit sort key instead (decided: sorts by Level).
+    // explicit sort key instead (it sorts by Level).
     if (col === 3) {
       var aVal = aCell ? parseFloat(aCell.dataset.sortValue) : NaN;
       var bVal = bCell ? parseFloat(bCell.dataset.sortValue) : NaN;
@@ -279,9 +267,8 @@ function _applyLeaderboardSort() {
     var bNum = parseFloat(bText.replace(/[+,−]/g, function(m) { return m === '−' ? '-' : ''; }));
 
     if (!isNaN(aNum) && !isNaN(bNum)) return (aNum - bNum) * _sortDir;
-    // A value and a placeholder ("—") are not comparable as text: mixing the two
-    // rules made the order depend on which pair the sort happened to compare.
-    // Placeholders go together at the low end instead, a consistent order.
+    // A value and a placeholder ("—") are not comparable as text, so
+    // placeholders go together at the low end for a consistent order.
     if (!isNaN(aNum) !== !isNaN(bNum)) return (isNaN(aNum) ? -1 : 1) * _sortDir;
     return aText.localeCompare(bText) * _sortDir;
   });
@@ -314,16 +301,8 @@ document.getElementById('leaderboard-table')?.addEventListener('keydown', functi
   }
 });
 
-// No equivalent keydown-forwarding handler for mobile cards: this used to
-// exist here (removed 2026-09-12) because the card itself was a <div
-// role="button" tabindex="0">, and a div's role="button" gets none of a
-// real <button>'s native Enter/Space activation for free -- it had to be
-// added by hand, mirroring the table's own delegated handler above for the
-// identical role="button" gap on .leaderboard-row. Replacing that div with
-// a real <button class="card-expand-hit"> (see renderMobileCards(), and the
-// BACKLOG.md Done entry on the nested-interactive-content fix that drove
-// it) removed the gap itself, not just this workaround for it: a native
-// button already fires 'click' on Enter/Space with no JS at all.
+// Mobile cards need no keydown handler: their expand control is a real
+// <button>, which fires 'click' on Enter/Space by itself.
 
 // The discontinued sentiment blend control saved its state in localStorage. Clear
 // it so a stale preference can never be picked up if anything ever reuses these

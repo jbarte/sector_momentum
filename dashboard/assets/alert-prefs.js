@@ -77,17 +77,10 @@
     if (stopBox) { stopBox.checked = !!pref.stop_loss_since; }
   }
 
-  /* If stop_loss_since doesn't exist yet (code deployed before the migration
-   * is run by hand -- an expected window, see CLAUDE.md/the stop-loss spec),
-   * PostgREST errors on the WHOLE query, not just the new column. Retrying
-   * with the original two columns keeps the already-shipped alerts UI (on/off
-   * toggle, ntfy topic) working through that window; the stop-loss checkbox
-   * simply has nothing to check until the column exists (stopBox stays
-   * unchecked -- renderPref only sets it from pref.stop_loss_since, which is
-   * absent from the narrower row shape). Do not collapse this into a single
-   * widened select with a fallback value -- a missing COLUMN in an otherwise
-   * successful query is not this failure mode; a missing column errors the
-   * entire request under PostgREST. */
+  /* If the stop_loss_since column is missing (a migration not yet applied),
+   * PostgREST fails the WHOLE query, so retry with the original two columns
+   * to keep the on/off toggle and topic working; the stop-loss checkbox just
+   * stays unchecked. */
   function load() {
     return sb.from("alert_prefs").select("ntfy_topic, enabled, stop_loss_since").limit(1)
       .then(function (res) {

@@ -250,8 +250,8 @@ b, strong { font-weight: 600; }
    .card / .tab-panel unconditionally, and a media query adds no specificity,
    so the desktop values won even at 375px. */
 
-/* One switch for everything that moves (spec 2026-11-08 § 3). The three older
-   reduced-motion rules stay: they also set illustrations' final state. */
+/* One switch for everything that moves. The other reduced-motion rules stay:
+   they also set illustrations' final state. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important;

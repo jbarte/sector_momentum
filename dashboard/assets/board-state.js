@@ -50,12 +50,9 @@ function ackReview(key) {
 // never cached, so it is always correct relative to the reader's actual
 // clock even on a page built days ago.
 //
-// Guarded like every other window.Rescore call site (applyHorizonBadges
-// in board-band.js, auth.js) — this one matters more than most: applyHorizonBadges()
-// itself calls it early (to gate the entry/exit badge suffix), so an
-// unguarded throw here (a stale cache, a blocked script, a network hiccup)
-// would abort badge rendering, band boundaries and the Done-button binding
-// too, not just the review panel.
+// Guarded on window.Rescore like every other call site: applyHorizonBadges()
+// calls this early, so a throw here (rescore.js blocked or stale) would abort
+// the badges, the band cuts and the review panel with it.
 function currentReviewStatus() {
   if (!window.Rescore || !window.Rescore.reviewStatus || !window.Rescore.localISODate) {
     return { due: true, dueDate: null, nextDate: null };
@@ -73,12 +70,7 @@ function _leaderboardRowForKey(key) {
       || document.querySelector('.leaderboard-row[data-theme-id="' + key + '"]');
 }
 
-// The single writer of every leaderboard badge — the horizon switch, the
-// sign-in and the holdings toggle all end up here. They used to each
-// emit their own badge markup, and they had already drifted (a since-removed
-// rescore path was still using the pre-band trajectory heuristic that
-// _compute_setup replaced).
-//
-// One input beyond the row's own data-rank:
-//   holdings       Enter vs Hold. See Rescore.badgeForRank for the rule.
+// Badge text per kind. applyHorizonBadges() (board-band.js) is the single
+// writer of every leaderboard badge; holdings decide Enter vs Hold (see
+// Rescore.badgeForRank).
 var BADGE_TEXT_EN = { entry: '▲ Enter', hold: '● Hold', exit: '▼ Exit' };

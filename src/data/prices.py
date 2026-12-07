@@ -12,13 +12,8 @@ only and allows 50 requests an hour, which is why the scored universe's scan
 is the one caller — see `_fetch_tiingo` for the licence limit on what may be
 published from it.
 
-stooq was the first second source and was retired on 2026-08-09: its CSV
-endpoint has required solving a JavaScript proof-of-work challenge since at
-least 2026-07-21 (confirmed by direct probe —
-every request returns either an HTTP 404 for the plain `requests` user-agent
-or a `noscript` challenge page for any other, never CSV data). No header or
-URL fix gets past that; see BACKLOG.md Done for the investigation. yfinance
-had already been carrying 100% of live fetches in practice.
+stooq is not an option: its CSV endpoint requires solving a JavaScript
+proof-of-work challenge that no HTTP client can pass.
 
 Cache location: data/cache/<ticker>_prices.parquet
 Cache validity: the cache must reach the last completed session strictly
@@ -155,17 +150,12 @@ def _load_fresh_cache(path: str, start: str | None = None) -> pd.DataFrame | Non
     the requested range.
 
     A market holiday makes the required session produce no bar, so the cache
-    cannot reach it and is refetched until the next real session — the same
-    harmless extra fetch the pre-2026-08-22 rule already made after a Monday
-    holiday (see test_cache_stale_friday_on_tuesday_after_holiday).
+    cannot reach it and is refetched until the next real session — a harmless
+    extra fetch (see test_cache_stale_friday_on_tuesday_after_holiday).
 
-    Returns the DataFrame it already loaded rather than a bare bool: `fetch_prices`
-    used to call the bool-returning predecessor of this function and then, on a
-    cache hit, immediately call `pd.read_parquet` a SECOND time on the exact
-    same file to actually load it — 20 tickers x 2 reads per scan. Found in the
-    2026-08-23 sweep. `_cache_is_fresh` (below) stays a thin bool wrapper over
-    this for the many callers/tests that only want a yes/no answer and never
-    reload the frame from a stale mmap after the freshness check ran."""
+    Returns the DataFrame it loaded, so a cache hit reads the file once.
+    `_cache_is_fresh` (below) is the bool wrapper for callers that only want
+    a yes/no."""
     if not os.path.exists(path):
         return None
     try:
@@ -179,22 +169,12 @@ def _load_fresh_cache(path: str, start: str | None = None) -> pd.DataFrame | Non
         # question, with no market-hours or timezone logic.
         #
         # This function does NOT receive the caller's `end` and always measures
-        # against today. That used to be a gap: `dashboard/badges.py` and
-        # `dashboard/validation.py` sized their window from a forward-return
-        # horizon and passed an `end` days past today, so for them this boundary
-        # did not rule out a same-day partial candle. Closed 2026-08-22 by
-        # clamping `end` inside `fetch_prices` (see `capped_end`), which makes
-        # "no caller requests a future `end`" an enforced invariant rather than
-        # an assumption this comment has to keep restating.
+        # against today. That is safe because `fetch_prices` clamps every `end`
+        # to today (see `capped_end`).
         #
-        # This boundary replaced an `_expected_latest_close(today)` + 1-day
-        # grace pair (fixed 2026-08-22). On a weekday the two agree exactly,
-        # but on a weekend `expected` had already walked back to Friday — a
-        # COMPLETED session — and the grace then walked back one more, so a
-        # Saturday or Sunday run accepted a cache written Friday morning whose
-        # last bar is Thursday, and never fetched Friday's close. Confirmed
-        # live against the cache on 2026-08-09; scans 155 and 156 re-scored
-        # Thursday twice.
+        # Measured from yesterday, not today: on a weekend the newest session
+        # is Friday's, so a Saturday run must still refetch a cache written
+        # Friday morning whose last bar is Thursday.
         required = _expected_latest_close(date.today() - timedelta(days=1))
         if last_cached < required:
             return None

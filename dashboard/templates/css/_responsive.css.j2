@@ -56,28 +56,19 @@
     gap: 8px;
   }
 
-  /* Summary strip (Stage 4): one stacked block on a phone, not three columns
-     — three cells at 375px give each ~125px, narrower than a single band
-     pill.
-
-     Cell C is VISIBLE here as of 2026-09-05. It was hidden under the SPY/VIX
-     chips because .mobile-scan-meta (Stage 3) already printed the same
-     SPY/VIX numbers a few hundred pixels above — a duplication argument. The
-     track-record chips have no such echo anywhere on a phone, so hiding them
-     removes the feature outright rather than de-duplicating it. The "a third
-     ~125px cell doesn't fit" reason this comment used to give was never true
-     at this breakpoint: `grid-template-columns: 1fr` immediately below
-     stacks the cells, so width was never the constraint. */
+  /* Summary strip: one stacked block on a phone, not three columns — three
+     cells at 375px give each ~125px, narrower than a single band pill.
+     Cell C stays visible: the track-record chips appear nowhere else on a
+     phone. */
   .summary-strip {
     grid-template-columns: 1fr;
     background: var(--surface);
   }
   .strip-cell { background: var(--surface); padding: 14px 16px; }
   #cell-todays-read { padding-left: 16px; padding-right: 16px; }
-  /* Same reason Cell C is hidden: .mobile-scan-meta already prints the scan
-     id and date a couple of hundred pixels above this, and the strip's own
-     subline repeats them verbatim. Found at the 375px browser gate.
-     (Written without a literal scan id: a "#" followed by three digits parses
+  /* .mobile-scan-meta already prints the scan id and date a couple of
+     hundred pixels above this, and the strip's own subline repeats them
+     verbatim. (Written without a literal scan id: a "#" followed by three digits parses
      as a hex colour to test_no_hardcoded_hex_outside_foundation.) */
   .strip-subline { display: none; }
   .strip-eyebrow { margin-bottom: 6px; }
@@ -92,11 +83,9 @@
    Scan meta: desktop indicator + mobile echo (_header.html.j2)
    ---------------------------------------------------------
    Two elements, one job (name the scan id/date), split at the SAME
-   breakpoint so exactly one is ever visible. .desktop-scan-meta is new
-   2026-08-23: index.html.j2's own summary strip already shows this on
-   desktop (.strip-subline), but sentiment.html.j2 has no strip, so it
-   showed no scan date on desktop at all once data was present (the
-   2026-08-22 fix only covered the empty state). Guarded on
+   breakpoint so exactly one is ever visible. index.html.j2's own summary
+   strip shows this on desktop (.strip-subline), but sentiment.html.j2 has
+   no strip, so .desktop-scan-meta names the scan there. Guarded on
    `active_segment != "sectors"` in the template, so it never renders
    alongside the strip in the first place — these rules are what keep it
    from ALSO colliding with .mobile-scan-meta on a narrow viewport.
@@ -121,10 +110,8 @@
 /* ---------------------------------------------------------
    Leaderboard: cards instead of a pinned-column table
    ---------------------------------------------------------
-   Stage 3 of the leaderboard redesign (2026-08-20) replaced the pinned-first-
-   two-columns table this section used to hold — it showed ~2 of 6 columns at
-   a time even with sticky columns. renderMobileCards() (index.html.j2)
-   builds .leaderboard-cards from the table's own live DOM state; both are
+   A pinned-column table shows only ~2 columns at a time on a phone.
+   renderMobileCards() (board-cards.js) builds .leaderboard-cards from the table's own live DOM state; both are
    always in the markup, this section just decides which one is visible. */
 @media (min-width: 601px) {
   .leaderboard-cards { display: none; }
@@ -254,11 +241,8 @@
   /* overflow-x: auto is a scoped fallback, not a full fix: the embedded
      breakdown content (score tree, signal rows/bars) is intrinsically wider
      than a mobile card even in .breakdown-grid's existing single-column
-     mode — found live, ~130px of horizontal overflow at 375px. Redesigning
-     .breakdown-grid's internals for card width is its own task, out of
-     Stage 3's scope (this stage is the leaderboard table becoming cards,
-     not the breakdown panel); scrolling keeps the content reachable rather
-     than silently clipping it in the meantime. */
+     mode (~130px of horizontal overflow at 375px); scrolling keeps the
+     content reachable rather than silently clipping it. */
   .card-breakdown { display: none; margin-top: 10px; overflow-x: auto; }
   .leaderboard-card.open .card-breakdown { display: block; }
 
@@ -315,8 +299,8 @@
      stays inline with the theme name; a fixed min-width would misalign it
      from every star-less line next to it.
 
-     `position: relative` is a second, unrelated reason to touch this rule
-     (2026-09-12): it promotes the star into the same positioned-element
+     `position: relative` is a second, unrelated reason for this rule: it
+     promotes the star into the same positioned-element
      paint layer as .card-expand-hit above, where later-in-DOM-order wins --
      without it the star would be an ordinary inline-flex box, painted
      BELOW that button in CSS2.1's stacking order despite appearing later in
@@ -332,7 +316,7 @@
 }
 
 /* ---------------------------------------------------------
-   Phone first screen (spec 2026-11-16-phone-first-screen-and-opened-row)
+   Phone first screen
    ---------------------------------------------------------
    Measured at 375x812, the first theme row started about 1,000px down the page:
    header 189 + summary strip 309 + about 470 of tabs, horizon,
@@ -399,18 +383,12 @@
 @media (pointer: coarse) {
   .tab-btn,
   .filter-chip,
-  /* .control-chip/.more-filters summary are new (desktop controls-row chip
-     curation) and were missing here in whole-branch review — every
-     sibling control in the same row (.filter-chip) already gets this
-     treatment. */
   .control-chip,
   .more-filters summary,
   .segment-btn,
-  /* The track-record guide trigger. It inherited its 44px from
-     `.context-chips { min-height: 44px }` while it lived in the header;
-     that rule went with the SPY/VIX chips, leaving an ~15px-tall 11px
-     button as the ONLY route to the guide on touch — title tooltips do not
-     exist there. Only cell C's eyebrow is a <button>; cells A and B use
+  /* The track-record guide trigger: an 11px button that is the only route
+     to the guide on touch, where title tooltips do not exist. Only cell C's
+     eyebrow is a <button>; cells A and B use
      <p>, so this cannot inflate them. */
   button.strip-eyebrow,
   .footer-link { min-height: 44px; }
@@ -418,12 +396,7 @@
   /* Footer anchors are plain links, not .footer-link buttons. */
   .site-footer a { display: inline-flex; align-items: center; min-height: 44px; }
 
-  /* The old horizon dropdown is NOT listed here (Stage 5, 2026-08-22): it
-     is permanently hidden now — .horizon-btn is the real, visible tap
-     target the segmented control replaced it with, sized like .theme-btn
-     below since it's the same pill-group pattern. Found in whole-branch
-     review — the dropdown's rule was dead weight left behind by the swap,
-     while the buttons that actually needed it were never added. */
+  /* .horizon-btn is sized like .theme-btn: the same pill-group pattern. */
   .theme-btn,
   .pill-button,
   .horizon-btn { min-height: 44px; min-width: 44px; }

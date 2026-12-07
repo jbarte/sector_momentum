@@ -52,10 +52,8 @@ def _latest_has_sentiment(history_df) -> bool:
 def build_page_context(shared: dict) -> dict:
     """Assemble sentiment page context (FinBERT).
 
-    This page used to scope itself to the sector cohorts, because history_df
-    spanned every cohort while the page's own FinBERT signal table did not.
-    Both sides now read the same single cohort, so no scoping is needed —
-    themes were always being scored by FinBERT, just never displayed here.
+    history_df and the FinBERT signal table read the same single cohort, so
+    no scoping is needed.
     """
     from dashboard.figures import _build_sentiment_scatter_figure
 

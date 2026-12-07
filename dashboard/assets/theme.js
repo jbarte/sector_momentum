@@ -1,14 +1,12 @@
 // dashboard/assets/theme.js
 //
 // Owns: the data-theme attribute (beyond the blocking init script's first
-// paint job), the manual control's click handling, and — from Task 7 on —
-// the colour substitution that lets baked Plotly figures follow the theme.
+// paint job), the manual control's click handling, and the colour
+// substitution that lets baked Plotly figures follow the theme.
 //
-// resolveTheme/recolor are written as PURE functions (all inputs as
-// parameters, no reads of localStorage/matchMedia/DOM inside them) so they
-// are unit-testable under plain Node, mirroring rescore.js's
-// badgeForRank(rank, horizon, isHeld) — this file follows the same
-// convention deliberately.
+// resolveTheme/recolor are PURE functions (all inputs as parameters, no
+// localStorage/matchMedia/DOM reads) so they are testable under plain Node,
+// like rescore.js.
 (function (root) {
   "use strict";
 
@@ -23,9 +21,7 @@
 
   // Pure: given a stored choice ("auto"/"light"/"dark"/anything else treated
   // as "auto"), which of the three control buttons should read aria-pressed.
-  // Split out from updateControlUI so "does the control reflect the stored
-  // choice on load" is testable under plain Node instead of only by manually
-  // reloading a browser three times — see the Task 1 test for exactly that.
+  // Split out from updateControlUI so it is testable under plain Node.
   function pressedStateFor(choice) {
     var c = (choice === "light" || choice === "dark") ? choice : "auto";
     return { auto: c === "auto", light: c === "light", dark: c === "dark" };
@@ -98,9 +94,8 @@
         set(b.getAttribute("data-theme-choice"));
       });
     });
-    // A reader on Auto whose OS flips needs the control's own highlighted
-    // state to stay correct — it never changes (still "Auto"), but this is
-    // also where a later task hooks the chart re-render for that case.
+    // A reader on Auto whose OS flips: the control still reads "Auto", but
+    // the charts re-render via sm:theme-changed.
     if (root.matchMedia) {
       root.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
         document.dispatchEvent(new CustomEvent("sm:theme-changed"));
@@ -110,8 +105,7 @@
 
   // Keys that are known to carry colour. Deliberately NOT "every string in
   // the object" — a hex string appearing as hover text, a trace name, or any
-  // other data field must survive untouched. See recolor's own tests for the
-  // exact failure this restriction prevents.
+  // other data field must survive untouched.
   var COLOUR_KEYS = {
     color: true, bgcolor: true, bordercolor: true, gridcolor: true,
     zerolinecolor: true, paper_bgcolor: true, plot_bgcolor: true,

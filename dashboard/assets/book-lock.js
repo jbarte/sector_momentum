@@ -48,13 +48,9 @@
 
   /* Both writers below mirror load()'s fail-safe discipline: local `state`
    * only advances once the write is CONFIRMED (a resolved result with no
-   * `.error`), inside the .then(). An eager, pre-write set here -- the
-   * original bug -- left a rejected, unpersisted call reporting the new
-   * state for the rest of the page session: fail LOCKED, the one outcome
-   * the header comment forbids. On failure `state` is simply never
-   * touched, so it stays whatever it was before the call. The rejection
-   * itself is not swallowed -- no .catch() here -- so it keeps propagating
-   * to the caller's own .then()/.catch(), same as before this fix. */
+   * `.error`). Setting it before the write would let a failed write report
+   * a lock that does not exist. A rejection is not swallowed (no .catch()),
+   * so the caller sees it. */
   function lock(untilISO, horizonKey) {
     return sb.from("book_locks").upsert(
       { horizon_key: horizonKey, locked_until: untilISO, unlocked_at: null },
@@ -84,26 +80,14 @@
     isLoaded: function () { return loaded; }
   };
 
-  /* The wiring load() itself doesn't provide: without a caller, `state` stays
-   * null for the whole page lifetime and isLocked() reports false on every
-   * fresh load -- the lock only ever holds within the SAME page session it
-   * was set in, not across a reload or a second device (the phone -- the
-   * exact case the header comment above says Supabase-over-localStorage
-   * exists to cover). Mirrors positions.js's sb.auth.onAuthStateChange
-   * pattern: load once per sign-in, reset on sign-out so a stale lock from a
-   * previous user's session can't leak into the next one.
-   *
-   * `sb.auth` may not exist on a test-mocked SMSupabase (see
-   * tests/test_book_lock.py's fail-safe tests, which stub only `.from()`),
-   * so this stays guarded rather than assumed -- consistent with the
-   * `if (!sb) return;` fail-open at the top of this file. */
+  /* Load the lock once per sign-in, so it holds across reloads and devices,
+   * and reset it on sign-out so one user's lock cannot leak into the next
+   * (same pattern as positions.js). `sb.auth` is guarded because the test
+   * mocks stub only `.from()`. */
   var _signedIn = false;
   function _afterLoad() {
-    // Tell whoever is already on screen to re-render from the now-current
-    // state, matching lock()/unlock()'s own callers (board-horizon.js) rather
-    // than inventing a second notification shape. Guarded on `document`
-    // existing, not assumed -- this file is also exercised under plain Node
-    // in tests/test_book_lock.py, which stubs `window` but not `document`.
+    // Tell what is on screen to re-render from the new state. Guarded on
+    // `document`: the Node tests stub `window` but not `document`.
     if (typeof document !== "undefined" && document.dispatchEvent) {
       document.dispatchEvent(new CustomEvent("sm:lock-changed"));
     }

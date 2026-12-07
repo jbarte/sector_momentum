@@ -24,10 +24,9 @@ def _market_day_index(scan_ids: list, asof_lookup: dict) -> dict:
 
     Without this, a run's duration was measured in scan-index units — but a
     scan is not a market day (seven scans a week against five market days),
-    and since 2026-08-23 up to three of those seven can share one market
-    date outright (the 06:00 UTC cron fires before the US close, so
-    Sat/Sun/Mon can all score off Friday's bar — see "Three of seven weekly
-    scans..." in BACKLOG.md). Collapsing same-asof scans to one index makes
+    and up to three of those seven can share one market date outright (the
+    06:00 UTC cron fires before the US close, so Sat/Sun/Mon can all score
+    off Friday's bar). Collapsing same-asof scans to one index makes
     `duration = last_idx - entry_idx + 1` count distinct market days, which
     is what the panel's "how long do positions last" question actually asks.
 

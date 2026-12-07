@@ -21,21 +21,17 @@ function renderBuyBand() {
     band.push({
       rank: parseFloat(tr.dataset.rank),
       badge: rankBadge ? rankBadge.textContent : '',
-      // .innerHTML, not .textContent — same read-projection bug as
-      // renderMobileCards() (board-cards.js), and the same fix: .textContent decodes
-      // entities back to plain text, which `html += ... + b.name + ...`
-      // below then reinjects unescaped via host.innerHTML = html, undoing
-      // the table builder's own escaping. Found alongside it in the same
-      // review round, 2026-08-23.
+      // .innerHTML, not .textContent: .textContent decodes entities, and the
+      // name is reinjected below via host.innerHTML, which would undo the
+      // table builder's escaping. Same reason as in board-cards.js.
       name: themeName ? themeName.innerHTML : ''
     });
   });
 
   // Rank order, not table order. The band is a set, and every pill prints its
   // own rank — so following a Theme or Composite sort would show "1 2 4 3",
-  // which reads as a bug rather than as the table's sort. Found in review at
-  // the browser gate. NaN ranks (a row with no rank) sort
-  // last rather than scrambling the rest.
+  // which reads as a bug rather than as the table's sort. NaN ranks (a row
+  // with no rank) sort last rather than scrambling the rest.
   band.sort(function (a, b) {
     if (isNaN(a.rank)) { return isNaN(b.rank) ? 0 : 1; }
     if (isNaN(b.rank)) { return -1; }
@@ -101,13 +97,8 @@ function applyBandBoundaries() {
   // and would just be a rule under an arbitrary row. Column 0 ascending is the
   // rank sort (see _sortCol/_sortDir defaults).
   //
-  // Guards the rest of this function rather than an early return: cards
-  // (renderMobileCards() at the very end) must still run when NOT in rank
-  // order — sorting by Theme correctly clears band-cut rows above, and cards
-  // need to reflect that "no band cut" state too, not just skip the rebuild
-  // entirely and go stale. An early return here would have made that call
-  // unreachable on every non-rank sort — caught before shipping by tracing
-  // this path, not by the substring-only test written for the call itself.
+  // A guard, not an early return: the cards and pills at the end must still
+  // re-render when the table is not in rank order, to show the cut rows gone.
   var rankOrder = (typeof _sortCol === 'undefined') || (_sortCol === 0 && _sortDir === 1);
   if (rankOrder) {
 
@@ -130,13 +121,9 @@ function applyBandBoundaries() {
     return next;
   }
 
-  // Exposed as window.buildBandCutRowHtml — scan-history.js's showScan() also
-  // needs this markup. Its rows deliberately carry no data-rank attribute
-  // (see the comment on railClass in that file), which is exactly what this
-  // function's callers below rely on to find a row at all, so scan-history.js
-  // computes its own cut positions from its in-memory rank data and calls
-  // this for the markup only, rather than sharing the DOM-attribute-driven
-  // pass below.
+  // Exposed as window.buildBandCutRowHtml for scan-history.js: past-scan rows
+  // carry no data-rank, so it computes its own cut positions and borrows only
+  // the markup.
   //
   // noteParts: array of {key, en} for a segment carrying its own text, or
   // {text} for a literal one (the interpolated rank number).
@@ -144,12 +131,10 @@ function applyBandBoundaries() {
     var noteHtml = noteParts.map(function (p) {
       return p.key ? '<span>' + p.en + '</span>' : p.text;
     }).join(' ');
-    // .bcr-row is a flex DIV inside the <td>, not the <td> itself — Stage 1
-    // already hit the bug this avoids: two ADJACENT flex table cells merge
-    // into one anonymous cell (see .lc-cell's identical wrapper pattern).
-    // flex:1 on .bcr-rule lets it absorb whatever width the eyebrow/note
-    // don't need, rather than a guessed calc() budget that wrapped the note
-    // onto two lines the first time this was measured live.
+    // .bcr-row is a flex DIV inside the <td>, not the <td> itself: adjacent
+    // flex table cells merge into one anonymous cell (same wrapper as
+    // .lc-cell). flex:1 on .bcr-rule absorbs whatever width the eyebrow and
+    // note leave, so the note never wraps.
     return '<tr class="band-cut-row ' + kind + '"><td colspan="6">'
       + '<div class="bcr-row">'
       + '<span class="bcr-eyebrow">' + eyebrowText + '</span>'
@@ -202,11 +187,9 @@ function applyBandBoundaries() {
 
   } // if (rankOrder)
 
-  // One call here covers every caller of applyBandBoundaries() —
-  // sortTable(), applyFilters(), applyHorizonBadges() (and everything that
-  // triggers it: page load, switchHorizon(), ackReview(), the sm:* events)
-  // — so cards stay in sync with the table
-  // with no separate wiring in any of those places.
+  // One call here covers every caller (sortTable(), applyFilters(),
+  // applyHorizonBadges() and what triggers it), so the cards and pills stay in
+  // step with the table without wiring of their own.
   if (typeof renderMobileCards === 'function') { renderMobileCards(); }
   if (typeof renderBuyBand === 'function') { renderBuyBand(); }
 }
@@ -216,10 +199,8 @@ function applyHorizonBadges() {
   var pos = window.SMPositions;
   var rows = document.querySelectorAll('#leaderboard-table tr.leaderboard-row');
   // Same definition of "universe size" as applyBandBoundaries(): every row
-  // with a valid rank. Computed unconditionally here — unlike _rankedKeys
-  // below, which only exists inside the holdings==='ready' branch and would
-  // be undefined (throwing on .length) for a guest/unknown-holdings render,
-  // exactly the common case this function runs in on every page load.
+  // with a valid rank. Not _rankedKeys.length: that exists only when holdings
+  // are known.
   var universeSize = Array.prototype.filter.call(
     rows, function (tr) { return tr.hasAttribute('data-rank'); }
   ).length;
@@ -243,13 +224,8 @@ function applyHorizonBadges() {
   if (holdings === 'ready' && window.Rescore && window.Rescore.selectBook) {
     var _rankedKeys = [], _heldKeys = [], _unbuyableKeys = [];
     // selectBook() reads rankedKeys[] POSITION as rank order (index 0 =
-    // best) -- it never looks at data-rank itself. `rows` is queried in
-    // current DOM order, which sortTable() (Composite, Theme, Rank Δ, ...)
-    // freely reorders, so collecting straight off `rows` silently ties the
-    // book's sell/buy list to whatever column a signed-in reader happened to
-    // have clicked last. Sorted here by the actual rank instead, so the
-    // result is correct independent of DOM/sort order -- whole-branch
-    // review finding.
+    // best). `rows` is in DOM order, which any column sort reorders, so sort
+    // by the actual rank first.
     var _rankedRows = Array.prototype.filter.call(rows, function (tr) {
       var k = tr.dataset.themeKey || tr.dataset.themeId;
       return !!k && tr.hasAttribute('data-rank');
@@ -265,7 +241,7 @@ function applyHorizonBadges() {
     });
     _bookState = window.Rescore.selectBook(_rankedKeys, _heldKeys, h, _unbuyableKeys);
   }
-  window.SM_BOOK_STATE = _bookState;   // read by the review panel (Task 3)
+  window.SM_BOOK_STATE = _bookState;   // read by the review panel
   // The held themes travel WITH the book state (one object, so they cannot get
   // out of step): the panel's "Book: n / target" line (Rescore.bookLine) counts
   // what the reader HOLDS, not the post-review book. selectBook's own result is
@@ -287,11 +263,9 @@ function applyHorizonBadges() {
     var kind = null;
     var rank = parseFloat(tr.dataset.rank);
     // Rows rebuilt by scan-history.js for a PAST scan carry no data-rank
-    // ATTRIBUTE at all: that view deliberately shows no action badges, because a
-    // ranking from three weeks ago is not something to act on today. Leave those
-    // rows alone — otherwise this pass strips their rank-badge highlight, which
-    // the old hardcoded class survived only because nothing ever rewrote it.
-    // scan-history.js writes that highlight itself, from the active horizon.
+    // attribute: that view shows no action badges, because an old ranking is
+    // not something to act on today. Leave them alone; scan-history.js writes
+    // their rank highlight itself.
     //
     // Tested on the attribute, not on isNaN(rank): a row whose rank is empty
     // must keep going through the pass below so any stale badge is cleared.
@@ -345,11 +319,9 @@ function applyHorizonBadges() {
     // has no before.
     var badgeBefore = badge.isConnected && badge.textContent ? badge.className + '|' + badge.textContent : null;
     badge.className = 'setup-badge ' + kind + (isMuted ? ' muted' : '');
-    // Self-describing suffix. The badge used to state only WHAT (Enter/Exit)
-    // and relied on .muted to convey WHEN -- a signal only detectable by
-    // comparison against an active badge that is not on screen. It failed:
-    // the reader traded on every rank change for weeks. The suffix states the
-    // timing (and the no-slot case) on the badge itself.
+    // The suffix says WHEN on the badge itself (the review date, or "no
+    // slot"). .muted alone can't: it only reads as quiet next to an active
+    // badge, which is usually not on screen.
     var suffix = "";
     if (kind === 'entry' && _bookState && _bookState.freeSlots === 0) {
       suffix = ' · no slot';
@@ -364,9 +336,7 @@ function applyHorizonBadges() {
         && badgeBefore !== badge.className + '|' + badge.textContent && window.SMMotion) {
       SMMotion.flash(badge, 'badge-in');
     }
-    // data-suffix is read only by tests (the DOM-driven regression suite for
-    // this exact suffix) -- kept as a stable, cheap hook rather than having
-    // each test re-derive the suffix text itself.
+    // data-suffix is a stable hook for the tests.
     if (suffix) {
       badge.setAttribute('data-suffix', suffix);
     } else {
@@ -374,21 +344,9 @@ function applyHorizonBadges() {
     }
   });
 
-  // applyFilters() (board-table.js) ends with its own applyBandBoundaries()
-  // call (guarded only on that function existing, which it always does once
-  // the page has loaded), so calling it here too
-  // would run applyBandBoundaries()'s cut-row recompute and renderBuyBand()
-  // TWICE in the same tick for no benefit. Call it directly only in the
-  // fallback branch, where applyFilters() itself is unavailable and nothing
-  // else in this function will call it.
-  //
-  // NOT load-bearing for the double/triple-render bug any more: since
-  // renderMobileCards() itself coalesces repeated calls within one tick
-  // (see its own comment), removing this guard would no longer bring that
-  // bug back -- it would only make applyBandBoundaries()'s cheaper cut-row/
-  // renderBuyBand() work run twice. Kept as a minor efficiency, not a
-  // correctness requirement. See notes/specs/2026-08-25-
-  // mobile-render-coalescing-design.md.
+  // applyFilters() (board-table.js, called below) ends in its own
+  // applyBandBoundaries(), so call it directly only when applyFilters is
+  // missing. Saves running the cut rows and pills twice per pass.
   if (typeof applyFilters !== 'function') { applyBandBoundaries(); }
 
   // "Hold" is a badge only a known holding can have, so without holdings its
@@ -397,8 +355,7 @@ function applyHorizonBadges() {
   if (holdChip) {
     holdChip.hidden = holdings !== 'ready';
     // Hiding the chip without dropping the state it set would leave an invisible
-    // filter on. The guard is for the init call, which can run before
-    // _filterState's `var` is evaluated.
+    // filter on. _filterState lives in board-table.js, hence the guard.
     if (holdChip.hidden && typeof _filterState !== 'undefined' && _filterState) {
       _filterState.setup = _filterState.setup.filter(function (v) { return v !== 'hold'; });
       holdChip.classList.remove('active');

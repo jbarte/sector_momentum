@@ -25,10 +25,8 @@ MIN_ARTICLES = 5
 
 # Memoised FinBERT pipeline. MUST stay at module scope: _load_finbert_pipeline
 # declares `global _finbert_pipeline` and reads it before assigning, so without
-# this line every real call raises `NameError: name '_finbert_pipeline' is not
-# defined`. It was dropped by the sector-cohort retirement (1ff80d8,
-# 2026-08-05) and, because scan.py catches the failure broadly, that silently
-# wrote NULL sentiment for every scan from 153 onward instead of failing loudly.
+# this line every real call raises NameError — and scan.py catches that
+# broadly, so it would silently write NULL sentiment rather than fail loudly.
 _finbert_pipeline = None
 
 
@@ -214,18 +212,16 @@ def fetch_headlines(
     """Theme headlines: GDELT bulk files first, query API only for the rest.
 
     The DOC API's limiter is stateful over a long window, so an 18-query
-    batch reliably throttles itself into partial coverage (measured: 7 of 18
-    themes returned nothing on 2026-08-15). Bulk files carry no limit at all,
+    batch reliably throttles itself into partial coverage (a third of the
+    themes can come back empty). Bulk files carry no limit at all,
     so they do the bulk of the work and the API is reserved for the handful
     of low-volume themes the files under-serve — few enough requests that the
     fallback actually succeeds when it is used.
 
     `fallback_budget_s` bounds how long the API fallback is allowed to keep
-    starting new theme fetches (default 10 minutes). Measured in production
-    on 2026-08-16: the bulk phase took 20s and covered 13/18 themes, but an
-    unbounded fallback for the remaining 5 took ~89 more minutes to rescue
-    just 3 of them — as slow as the pre-bulk baseline this change exists to
-    fix. This is a "stop starting new work" bound, not a hard interrupt: a
+    starting new theme fetches (default 10 minutes): the bulk phase takes
+    seconds, while an unbounded fallback for the few remaining themes can run
+    for well over an hour. This is a "stop starting new work" bound, not a hard interrupt: a
     theme already in flight when the deadline passes still runs to
     completion (including its own retries/backoff), so worst-case wall time
     is the budget plus roughly one theme's worst case, not a hard ceiling.

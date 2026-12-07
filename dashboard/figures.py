@@ -79,9 +79,7 @@ _DRILLDOWN_SIGNALS: list[str] = [
 # inversion (L' = 1 - (1-L)*0.62, clamped to [0.42, 0.82], S *= 0.92) and
 # every one measured >=4.0:1 against the dark chart background (#2A2619, the
 # lightest of the dark backdrops; the dark card and plot area are darker, so the
-# ratios only improve)
-# before being written down here — see the 2026-08-10 planning session for
-# the actual numbers. Two near-white greys (beige-300/-400, used only for
+# ratios only improve). Two near-white greys (beige-300/-400, used only for
 # gridlines and the dotted zero-line) do NOT use that formula: it barely
 # moves a colour that starts near-white, which would leave gridlines
 # invisible on a dark canvas — they map to --border's dark value instead,
@@ -163,8 +161,8 @@ def _fig_to_json(fig: go.Figure) -> str:
     `pio.to_json` bakes in the FULL default-styling template — every trace
     type Plotly ships (choropleth, scatter3d, mesh3d, parcoords, and 20
     others this project never draws), not just the ones actually used
-    (scatter/bar/heatmap). Found in the 2026-08-23 sweep: 26 serialized
-    figures each carried their own copy, 63% of COHORT_CHARTS' bytes.
+    (scatter/bar/heatmap). Every figure carried its own copy, most of the
+    page's chart bytes.
 
     Every visual property this project actually sets (colors, fonts,
     layout) is explicit in the figure already — nothing here reads from
@@ -661,10 +659,8 @@ def _build_backtest_context(backtests_dir: str) -> dict:
 
 
 # Trailing windows for the summary strip's performance chips, in days.
-# Two windows, not one: the window picks the story. Measured 2026-09-05,
-# `medium` read +1.2pp over 1M and +32.2pp over 12M -- showing either alone
-# invites the reader to over-update on an arbitrary framing. See
-# notes/specs/2026-09-05-strategy-track-record-chip-design.md.
+# Two windows, not one: the window picks the story (1M and 12M can disagree
+# wildly), and showing either alone invites over-reading an arbitrary framing.
 _TRACK_WINDOW_DAYS = {"m1": 30, "m12": 365}
 
 # backtests/summary.json refreshes only on a manual `python3 backtest.py`.
@@ -681,14 +677,8 @@ def _window_excess(equity_curve: list[dict], days: int) -> tuple[float, str] | N
     the final rebalance (`eq_dates.append(later[0])`), and metrics.
     equity_curve prepends the initial 1.0, so that extra date carries a real
     equity value rather than a placeholder -- the curve simply ends with a
-    point one *day* after the previous one. On the live artifact that final
-    step is 2026-08-31 -> 2026-09-01. Indexing back one point would measure
-    that single day and render it labelled "1M".
-
-    (An earlier version of this docstring called the last point a "stub with
-    no data". That was wrong about the mechanism -- corrected 2026-09-05 --
-    though the date-anchoring it justified is still required, for the reason
-    above.)
+    point one *day* after the previous one. Indexing back one point would
+    measure that single day and render it labelled "1M".
 
     Returns None when the curve does not reach back far enough -- a short
     track shows no figure rather than one measured from its own first point.

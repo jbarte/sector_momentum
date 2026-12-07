@@ -50,8 +50,7 @@ def assert_disposable_target(database_url: str | None) -> None:
     Fails safe in the same posture as `tests/test_state_wipe_guard.py`: an
     empty or unparseable URL is refused rather than assumed harmless. A Supabase
     host is never localhost, so this cannot resolve to production — which is the
-    whole point, production having been wiped on 2026-06-25 by a job of exactly
-    this shape.
+    whole point: production was once wiped by a job of exactly this shape.
     """
     try:
         host = urlparse(database_url or "").hostname
