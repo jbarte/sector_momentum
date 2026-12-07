@@ -5,12 +5,9 @@ templates/index.html.j2 as literal template text — this module hands back
 only the values a sentence there interpolates (the lead theme, the drift
 direction), not assembled sentences of its own.
 
-The rule (decided 2026-08-21): the lead clause names the rank-1 theme; the
-second clause is the direction of the mean change score across the bottom half.
-The design spec suggested naming a shared "tag" across the top 4 instead, but
-no tag concept exists in config/themes.yaml (themes carry ticker,
-gdelt_keywords, unbuyable) — and the spec's own risk note says a wrong sentence
-is worse than no sentence, so this states only what the data supports.
+The rule: the lead clause names the rank-1 theme; the second clause is the
+direction of the mean change score across the bottom half. It states only what
+the data supports, since a wrong sentence is worse than no sentence.
 
 """
 from __future__ import annotations

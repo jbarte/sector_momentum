@@ -88,10 +88,8 @@ _INIT_DB_LOCK_KEY_SQL = "SELECT pg_advisory_xact_lock(hashtext('sector_momentum.
 
 # The `scans` health columns, shared by every reader and writer of them
 # (save_scan's INSERT and get_latest_health's SELECT).
-# One list, not three independently hand-maintained copies: code review
-# (2026-08-23) flagged the prior three-way duplication as the kind of drift a
-# column silently dropped from one of them — a real DB simply never returning
-# a key nobody asked for — has no test watching for it by construction.
+# One list, because a column dropped from one of several copies fails silently
+# (the DB just never returns a key nobody asked for).
 # init_db()'s own ALTER TABLE loop keeps its own (name, type) pairs rather
 # than reusing this: it needs a SQL type per column, which this plain name
 # list does not carry, and the two lists cannot silently diverge in a way
@@ -112,8 +110,7 @@ THEME_REGION = "THEME"
 #
 # This deliberately stays an explicit filter rather than "select everything"
 # even though THEME is now the only live cohort: the retired US/EU sector rows
-# were kept in the database on purpose (41 scans, 2026-06-25 → 2026-08-05), so an
-# unfiltered read would resurrect them into the leaderboard, the history chart
+# were kept in the database on purpose, so an unfiltered read would resurrect them into the leaderboard, the history chart
 # and the movers list. Retiring the cohort removed the *writer*, not the rows.
 DEFAULT_REGIONS = (THEME_REGION,)
 
@@ -157,9 +154,7 @@ def init_db() -> psycopg2.extensions.connection:
             # one session at a time: whoever gets here first creates
             # everything while every other caller blocks, then those callers
             # run their own IF NOT EXISTS checks against objects that already
-            # exist and simply no-op. See BACKLOG.md Done entry for the
-            # narrower origin of this — it was previously left unfixed as not
-            # worth doing in isolation.
+            # exist and simply no-op.
             cur.execute(_INIT_DB_LOCK_KEY_SQL)
             for stmt in _DDL_STATEMENTS:
                 cur.execute(stmt)
@@ -206,13 +201,8 @@ def init_db() -> psycopg2.extensions.connection:
                 cur.execute(
                     f"ALTER TABLE scans ADD COLUMN IF NOT EXISTS {col} {col_type}"
                 )
-            # Postgres does not auto-index a foreign-key column. Confirmed live
-            # against production 2026-08-23: `signals`/`scores`/`sentiment_signals`
-            # had zero non-primary-key indexes despite every read and write
-            # filtering on scan_id (and often region) — the same-UTC-day
-            # replace's `DELETE FROM signals WHERE scan_id IN (...)` and every
-            # `WHERE scan_id = %s AND region = ...` read in dashboard/build.py
-            # were seq-scanning a table that already held 21k rows. (scan_id,
+            # Postgres does not auto-index a foreign-key column, and every read
+            # and write here filters on scan_id (and often region). (scan_id,
             # region) as a composite covers both shapes: scan_id-only queries
             # (the DELETE) use it via the leftmost-prefix rule, and scan_id+region
             # reads use the full key.
@@ -501,8 +491,7 @@ def get_scan_history(
 
     prices_asof rides along here (not just in get_latest_health's health
     columns) so dashboard/validation.py can dedupe holding-period runs by
-    distinct market date without a second query — see
-    "Holding-period panel is denominated in scans" (2026-08-23 backlog).
+    distinct market date without a second query.
     """
     condition, params = _recent_scan_filter(n_scans)
     rcond, rparams = _region_filter(regions, "s")
@@ -748,9 +737,8 @@ def _latest_scan_query(conn, table: str, columns: str, regions=None) -> pd.DataF
     Orders by (region, gics_sector, signal_name) so row order is deterministic
     regardless of the table's physical layout or scan plan. Without this, a
     query with no ORDER BY has undefined row order in Postgres — harmless while
-    every caller read a small table in isolation, but it surfaced as a real
-    discrepancy once theme rows started sharing the much larger `signals` table
-    with sectors (cohort-unification PR 2, 2026-08-02).
+    every caller read a small table in isolation, but not once rows of several
+    cohorts shared the larger `signals` table.
 
     Because of that ORDER BY, `table` must expose `region`, `gics_sector`, and
     `signal_name` columns. `scores` does NOT qualify — it has `region` and

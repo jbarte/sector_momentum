@@ -13,8 +13,7 @@ trailing stop rather than a cost-basis stop, and it is the rule
 scripts/stoploss_sweep.py measured.
 
 Callers pass `stop_frac` in (from src.horizons.trailing_stop_frac) so this
-module stays testable without config on disk. See
-notes/specs/2026-09-07-live-trailing-stop-loss-design.md.
+module stays testable without config on disk.
 """
 from __future__ import annotations
 

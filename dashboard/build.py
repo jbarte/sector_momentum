@@ -97,11 +97,9 @@ from dashboard.validation import (                    # noqa: E402, F401
 
 # The served plotly.js MUST track the plotly.py that writes the figure JSON.
 # `plotly.io.get_plotlyjs_version()` reports what the installed plotly.py
-# targets; pinning a bundle two majors behind it (2.27.0 against plotly.py
-# 6.9.0 / plotly.js 3.7.0, until 2026-08-23) does not error — the older runtime
-# silently ignores attributes it does not know. tests/test_build_assets.py
-# asserts the two stay in step, so the next `plotly` bump in requirements.lock
-# fails a test instead of drifting again.
+# targets; an older bundle does not error — it silently ignores attributes it
+# does not know. tests/test_build_assets.py asserts the two stay in step, so a
+# `plotly` bump in requirements.lock fails a test instead of drifting.
 PLOTLY_CDN = "https://cdn.plot.ly/plotly-cartesian-3.7.0.min.js"
 PLOTLY_SHA256 = "7c593b9eda0e74a1d07335cf89cbf7a55ffc114909980c3729af835453bdb02a"
 # Pinned supabase-js v2 UMD build, vendored like Plotly (downloaded once,
@@ -472,11 +470,8 @@ def main() -> None:
     from datetime import datetime, timezone
     _review_since = datetime.now(timezone.utc).date().isoformat()
 
-    # The scan index and per-scan reports used to need a sector-only
-    # slice of all_scores_df, because that frame was widened to carry THEME
-    # alongside US/EU and those surfaces were sector-only. Both halves of that
-    # are gone: readers are THEME-scoped by default, and themes are the only
-    # cohort, so all_scores_df is already exactly what these want.
+    # Readers are THEME-scoped by default, so all_scores_df is already what the
+    # scan index and per-scan reports want.
     logger.info("Building scan index + per-scan reports …")
     scan_index = build_scan_index(all_scores_df)
     active_scan_id = int(history_df["scan_id"].max())
@@ -506,9 +501,8 @@ def main() -> None:
 
     latest_scan_id = active_scan_id
     latest_scores  = history_df[history_df["scan_id"] == latest_scan_id]
-    # "Three of seven weekly scans are byte-identical" (2026-08-23 backlog) --
-    # surfaced here, not fixed at persistence: how many scans ending at the
-    # one actually being displayed share its market date.
+    # How many scans ending at the displayed one share its market date: a scan
+    # with no new market close repeats the previous one, and the page says so.
     same_asof_streak = get_same_asof_streak(conn, latest_scan_id)
 
     for row in leaderboard_rows:
@@ -619,12 +613,9 @@ def main() -> None:
     # live `Rescore.exitRank()` calls used everywhere else, and nothing else
     # should read it.
     #
-    # trades_per_year/median_holding_days are read live from
-    # backtests/summary.json rather than from `h` — Horizon no longer
-    # carries them (2026-08-31 churn-figure-honesty fix): a config-driven
-    # copy of a backtest-observed statistic goes stale the moment the
-    # scored universe changes, exactly the defect this fix closes. See
-    # notes/specs/2026-08-31-long-churn-honesty-design.md.
+    # trades_per_year/median_holding_days are read from backtests/summary.json,
+    # not from config: a backtest-observed statistic copied into config goes
+    # stale as soon as the scored universe changes.
     _live_stats = _live_horizon_stats(str(project_root / "backtests"))
     _horizons_json = _json.dumps([
         {"key": h.key, "label": h.label, "rebalance": h.rebalance,
@@ -639,8 +630,7 @@ def main() -> None:
          "track_stale": _live_stats.get(h.key, {}).get("stale", False),
          "exit_rank_today": h.exit_rank(len(leaderboard_rows)),
          # Next ~6 review dates, ISO strings, so the client can say whether
-         # today is one without re-deriving the cadence rule in JS — see
-         # BACKLOG.md "Badges don't say whether today is an actionable day".
+         # today is one without re-deriving the cadence rule in JS.
          "review_dates": review_dates(h, since=_review_since)}
         for h in horizon_list
     ])
@@ -657,13 +647,9 @@ def main() -> None:
         "scan_index": scan_index,
         "active_scan_id": active_scan_id,
         "leaderboard_rows": leaderboard_rows,
-        # theme_rows, not leaderboard_rows: leaderboard_rows "carries all
-        # three cohorts" (comment above its own definition) — region is the
-        # filter that keeps retired US/EU sector rows out of every read
-        # (CLAUDE.md). Ranks are per-cohort, so an unfiltered call here could
-        # name a retired sector as the lead theme if a scan_id ever mixed
-        # cohorts (a restored/backfilled snapshot, a transitional scan).
-        # Found in whole-branch review, not exercised by any current data.
+        # theme_rows, not leaderboard_rows: ranks are per-cohort, so a scan that
+        # ever mixed cohorts (a restored snapshot) could otherwise name a
+        # retired sector as the lead theme.
         "todays_read": todays_read(theme_rows),
         "cohort_list": cohort_list,
         "horizon_list": horizon_list,

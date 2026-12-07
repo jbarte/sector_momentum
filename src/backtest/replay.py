@@ -181,8 +181,7 @@ _FORWARD_FREQS: dict[str, tuple[str, int]] = {
 # reach an arbitrary future `since`. Using the true average (30.4 days/month)
 # instead of a shortest-case bound under-generates periods for a `since` far
 # from the epoch: at 23 years out, a 31-vs-30.4-day/period rounding error
-# alone is enough to fall ~6 periods short, which is exactly what the first
-# version of this fix did (caught by test_forward_count_is_respected).
+# alone falls ~6 periods short (see test_forward_count_is_respected).
 # Shortest possible period (28-day February, 90-day quarter) guarantees this
 # never happens, at the cost of a handful of extra, cheap date_range rows.
 _FORWARD_BASE_DAYS: dict[str, int] = {"W-FRI": 7, "BME": 28, "BQE": 90}
@@ -201,17 +200,11 @@ def forward_rebalance_dates(freq: str, since: pd.Timestamp | str,
 
     For a step>1 cadence (2W, 2M) the thinning that picks every Nth period is
     anchored at a FIXED epoch (`FETCH_START`, the same anchor `rebalance_dates`
-    uses), never at `since`. Anchoring at `since` instead was the shipped
-    behaviour until this comment was added, and it was a real, silent bug for
-    any step>1 cadence: which periods count as "on" flipped depending on
-    which day happened to fall inside the window, so a daily CI rebuild could
-    hand the reader a completely different 2M calendar than yesterday's build
-    -- `since=2026-09-02` gave Aug/Oct/Dec/Feb, `since=2026-09-05` (3 days
-    later) gave Sep/Nov/Jan/Mar, disjoint. Anchoring at FETCH_START instead
-    makes the calendar depend only on the cadence, matching the phase
-    `rebalance_dates` actually measured backtest performance on (verified:
-    both produce 2026 dates Jan 30 / Mar 31 / May 29 / Jul 31 / Sep 30 / Nov 30
-    for 2M) rather than a coincidence of build timing.
+    uses), never at `since`. For any step>1 cadence, anchoring at `since`
+    would flip which periods count as "on" with the build date, so two daily
+    builds could show disjoint 2M calendars. The fixed anchor makes the
+    calendar depend only on the cadence, matching the phase the backtest
+    measured.
     """
     if freq not in _FORWARD_FREQS:
         raise ValueError(

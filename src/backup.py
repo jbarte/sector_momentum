@@ -201,17 +201,12 @@ def backup_to_storage(conn, bucket: str = storage_backup.DEFAULT_BUCKET) -> str:
 
 
 # --- Retention -------------------------------------------------------------
-# Growth is quadratic (every object is a full dump of a monotonically growing
-# DB), and an upload failure is swallowed as non-fatal by scan.py, so nothing
-# ever warned as the bucket filled. Measured 2026-08-30: 8.5 MB, ~0.85% of the
-# 1 GB free tier, modeled ceiling ~2028-06 — no fire today, but the policy
-# needs to exist before it becomes one. See BACKLOG.md, "Nothing prunes the
-# backup bucket".
+# Growth is quadratic (every object is a full dump of a growing DB), and
+# scan.py treats an upload failure as non-fatal, so nothing would warn as the
+# bucket filled toward the 1 GB free tier.
 
-#: Keep EVERY backup dated within this many days of "now" — duplicate-scan
-#: days (see BACKLOG.md, "Three of seven weekly scans still persist duplicate
-#: scores/signals") mean more than one a day sometimes, and all of them are
-#: kept in this window, not deduped.
+#: Keep EVERY backup dated within this many days of "now" — some days have
+#: more than one, and all of them are kept in this window, not deduped.
 RETENTION_DAILY_DAYS = 14
 
 #: Beyond the daily window, keep the NEWEST backup per calendar week for this

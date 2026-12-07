@@ -194,9 +194,8 @@ def _compute_finbert_sentiment(wide_df, themes_cfg, args):
 
     logger.info("Fetching GDELT headlines + FinBERT scoring …")
     # Initialised before the try so the failure handler can report what GDELT
-    # actually returned. The real 2026-08-05 outage failed AFTER a successful
-    # 1522-headline fetch, so hardcoding 0 here would have blamed a healthy
-    # GDELT for a FinBERT bug.
+    # actually returned: FinBERT can fail after a successful fetch, and a
+    # hardcoded 0 would blame a healthy GDELT.
     _total_articles = 0
     try:
         from src.data.news_sentiment import (
@@ -303,8 +302,8 @@ def _persist_scan(conn, run_at, long_signals_df, scored_with_deltas,
         "duration_s": round(time.time() - t0, 1),
         "prices_total": prices_total,
         "prices_cache": price_stats.get("cache", 0),
-        # stooq retired 2026-08-09 (src/data/prices.py) — column kept for
-        # schema stability with 41+ scans of history; always 0 going forward.
+        # stooq is retired (src/data/prices.py); the column is kept for older
+        # scans' history and is always 0 now.
         "prices_stooq": price_stats.get("stooq", 0),
         "prices_yfinance": price_stats.get("yfinance", 0),
         "prices_fallback": price_stats.get("tiingo", 0),
@@ -318,9 +317,7 @@ def _persist_scan(conn, run_at, long_signals_df, scored_with_deltas,
         # dict) — the date every ticker was actually scored as-of, and how
         # many calendar days the cohort's cache dates spanned before that
         # alignment ran. Answers "which date was this snapshot scored on?"
-        # after the fact, without reading a scan's log line or hand-diffing
-        # the price cache — the weekend cache-staleness bug (Done,
-        # 2026-08-22) was found the hand-diffing way.
+        # after the fact, without reading a scan's log or the price cache.
         "prices_asof": price_stats.get("asof"),
         "asof_spread_days": price_stats.get("asof_spread_days"),
         # How many tickers align_cohort_asof dropped for lagging the cohort's

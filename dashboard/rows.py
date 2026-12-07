@@ -92,7 +92,7 @@ def distinct_scan_ids(
       for every row on Saturday, Sunday *and* Monday (Monday's predecessor is
       Sunday, which is still Friday's data)
     - the Trend slope averaged over the last 5 scan ids, of which only 3 were
-      distinct on 2026-08-09 — diluting the slope toward flat, in the column
+      distinct over a weekend — diluting the slope toward flat, in the column
       the guide tells the reader to trust for exits
 
     Market holidays produce the identical duplicate on a weekday, which is why
@@ -120,8 +120,7 @@ def distinct_scan_ids(
     return out
 
 
-# Word alongside each trend glyph, per the 2026-08-18 leaderboard redesign
-# spec's exact wording. Kept as data (not embedded in _compute_rank_trajectories'
+# Word alongside each trend glyph. Kept as data (not embedded in _compute_rank_trajectories'
 # state/label pairs) so build.py's enrichment loop and the JS mirror can both
 # read the same source without duplicating the strings.
 TRAJECTORY_WORDS = {

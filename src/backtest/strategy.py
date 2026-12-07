@@ -49,7 +49,6 @@ def _select(ranked_index, prev: set[str], top_n: int, buffer_frac: float) -> lis
     `buffer_frac` is a FRACTION of the scored universe, not an absolute rank
     count — the exit rank is resolved fresh from `len(ranked_index)` on every
     call, so the same buffer_frac yields a wider band as the universe grows.
-    See notes/specs/2026-08-30-fractional-hysteresis-band-design.md.
 
     A previously-held name that has no score this period (its prices went
     missing) is absent from `rank_of` and is therefore dropped — a position we
@@ -202,9 +201,8 @@ def simulate_with_stop(
 ) -> dict:
     """`simulate`, plus an optional trailing stop checked on daily closes.
 
-    Exploratory (2026-09-07), answering "does a stop-loss help this
-    strategy?" — see the design notes (notes/) for the conversation that led
-    here. Not wired into the live scan or the shipped presets.
+    Exploratory, answering "does a stop-loss help this strategy?". Not wired
+    into the live scan or the shipped presets.
 
     `stop_frac` is the trailing drawdown from a position's peak close SINCE
     ITS CURRENT ENTRY — not since the strategy's inception, and not reset
@@ -330,9 +328,7 @@ def simulate_with_stop(
             # be on record before the NEXT period's breach check runs, or a
             # real peak-to-trough drawdown starting right after that review
             # is measured against a stale, lower peak and can silently fail
-            # to fire. Bug found by code review 2026-09-07 -- caught only by
-            # directly executing a price path with a new high landing exactly
-            # on a review date, which no existing test constructed.
+            # to fire.
             end_price = close_at(df, next_d)
             if not np.isnan(end_price):
                 peak_price[sk] = max(peak_price[sk], end_price)

@@ -40,9 +40,8 @@ logger = logging.getLogger("horizon_sweep")
 CADENCES = ["W", "2W", "M", "2M", "Q"]
 TOP_N = [3, 4, 5]
 # Buffers must BRACKET the shipped presets or the frontier this script prints
-# excludes the configuration actually in use. The 2026-08-08 audit found the
-# optimum at buffer 5 (hold band ~50% of a 20-theme universe); the original
-# 0-3 grid stopped short of it and pointed at the wrong cells.
+# excludes the configuration actually in use (a 0-3 grid once stopped short of
+# the optimum and pointed at the wrong cells).
 #
 # The band is `(top_n + buffer) / universe_size`, so the useful buffer range
 # moves when the universe does — the `band` column below is the number to read,
@@ -52,9 +51,8 @@ TOP_N = [3, 4, 5]
 # MIN_LIVE_SHARE). That is a fact about the window, not a grid error, so it is
 # reported loudly by _warn_degenerate_presets rather than fixed by widening.
 #
-# Widened past 8 on 2026-08-30 because the shipped `long` preset (top_n 5,
-# buffer 8) sat on the old maximum, so nothing in the record said whether the
-# cells just outside it were better. They are not, and the reason is the
+# Goes to 10 so the shipped `long` preset (top_n 5, buffer 8) is not on the
+# edge of the grid. The cells past it are not better, and the reason is the
 # `live` column below rather than the returns: exit_rank 15 can fire on only
 # 51% of a 2015- monthly calendar, so those cells are part buy-and-hold and
 # their returns are not comparable to an interior cell's. 10 is where that
@@ -73,11 +71,8 @@ MIN_LIVE_SHARE = 0.9
 BACKTEST_CACHE = "data/backtest_cache"
 
 # Fetch window, evaluation window and the warm-up rule are defined once in
-# src.backtest.replay and shared with backtest.py. They were duplicated here
-# until 2026-08-14; a safety constant with two copies is precisely how this
-# script and backtest.py came to disagree about which window they were running.
-# Re-exported under the names this module already used so callers and tests are
-# unaffected.
+# src.backtest.replay and shared with backtest.py, so the two never disagree
+# about which window they run. Re-exported under this module's older names.
 DEFAULT_START = DEFAULT_EVAL_START
 _validate_start = validate_eval_start
 _validate_window = validate_eval_window

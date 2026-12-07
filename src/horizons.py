@@ -70,11 +70,9 @@ class Horizon:
     # No cagr/trades_per_year/median_holding_days here -- those are
     # backtest-observed statistics, not a property of the preset mechanism
     # itself, and a config-driven copy of them goes stale the moment the
-    # scored universe changes (2026-08-31 churn-figure-honesty fix). The
-    # dashboard reads them live from backtests/summary.json at the point
-    # of display instead -- same principle as exit_rank(), which is
-    # likewise never cached as a static field. See
-    # notes/specs/2026-08-31-long-churn-honesty-design.md.
+    # scored universe changes. The dashboard reads them from
+    # backtests/summary.json instead -- same principle as exit_rank(), which
+    # is never cached as a static field.
 
     def exit_rank(self, universe_size: int) -> int:
         """Ranks above this leave the hold band, for a scored universe of
@@ -84,8 +82,6 @@ class Horizon:
         Resolved fresh from `universe_size` on every call rather than stored
         as a fixed number: the buffer is a FRACTION of the universe, so
         exit_rank widens or narrows as the theme universe grows or shrinks.
-        A stale, cached exit_rank is exactly the bug this design replaces —
-        see notes/specs/2026-08-30-fractional-hysteresis-band-design.md.
         """
         return self.top_n + _round_half_up(self.buffer_frac * universe_size)
 

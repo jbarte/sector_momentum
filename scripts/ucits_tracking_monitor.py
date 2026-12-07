@@ -14,12 +14,9 @@ equivalent here is unhedged, so its EUR price already carries the EUR/USD move
 on top of the US-listed asset it holds: a PERFECTLY tracking fund still shows a
 raw return gap equal to the FX move. `diff_*` therefore FX-adjusts the UCITS
 side to USD before subtracting (via `fx_adjust_to_usd`), so a currency-year
-does not read as a tracking-quality crisis. This corrects the original
-2026-08-30 design decision, which reasoned "a percentage return is
-dimensionless, so no FX rate is needed" — true for two returns on the same
-underlying currency exposure, not true for an unhedged cross-currency wrapper.
-Measured impact was small the day this was found (+0.1pp, a quiet FX year) —
-the fix is for the year it will not be.
+does not read as a tracking-quality crisis. A percentage return needs no FX
+rate only when both returns share the same currency exposure, which an
+unhedged cross-currency wrapper does not.
 
 CORRELATION AND ANNUALIZED TRACKING ERROR (weekly returns, FX-adjusted) are
 reported alongside the point-in-time diffs. They validate the hand-assigned
@@ -99,8 +96,7 @@ def assumed_currency(yf_ticker: str) -> str | None:
 def resolve_yf_ticker(ticker: str) -> str:
     """The Yahoo Finance symbol for a UCITS ticker as it appears in themes.yaml.
 
-    All 17 UCITS entries shipped as of 2026-08-30 resolve on Xetra (verified
-    live against yfinance) — the common cross-listing exchange for the
+    The UCITS entries in the config resolve on Xetra — the common cross-listing exchange for the
     DWS/iShares/VanEck/Invesco/Global X/WisdomTree issuers this config uses. A
     future entry that trades somewhere else is not silently mis-fetched: it
     comes back with no price data, `fetch_prices` logs and omits it, and the
