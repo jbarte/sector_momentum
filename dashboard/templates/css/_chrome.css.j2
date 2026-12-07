@@ -469,7 +469,9 @@
    `display: block` re-enters the flex layout as a normal flex item (any
    non-none display value is blockified there); `visibility: hidden` then
    keeps it invisible while still reserving its width, which is what keeps
-   Next pinned to the right whether or not Back is showing. */
+   Next pinned to the right whether or not Back is showing.
+   The !important is now needed to beat the global `[hidden]` rule in
+   _foundation.css.j2; without it Back takes no space again. */
 #beginner-deck-back[hidden] { display: block !important; visibility: hidden; }
 .beginner-deck-dots {
   display: flex;

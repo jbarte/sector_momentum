@@ -199,7 +199,14 @@ if (typeof document !== "undefined" && document.addEventListener
     // event that will never fire and the deck silently never auto-shows.
     // Cleared the moment the real event fires, so this only ever takes
     // effect when it doesn't.
-    var authChangeFallback = window.setTimeout(decideAgainstGate, 2000);
+    var authChangeFallback = window.setTimeout(function () {
+      // auth.js is running and merely slow (the same things it checks before it
+      // does anything): leave the decision to its first render(). Opening now
+      // would put the sign-in gate on top of the deck, one Escape would close
+      // both, and the deck would already count as seen.
+      if (window.SMSupabase && document.getElementById("auth-root")) { return; }
+      decideAgainstGate();
+    }, 2000);
     document.addEventListener("sm:auth-changed", function onFirstAuthChange() {
       document.removeEventListener("sm:auth-changed", onFirstAuthChange);
       window.clearTimeout(authChangeFallback);
@@ -220,11 +227,11 @@ if (typeof document !== "undefined" && document.addEventListener
     });
   }
 
-  // The last card's "Got it" closes the modal (existing Back/Next handler);
-  // this separately marks it dismissed so it never auto-shows again. Bound
-  // here rather than in the Back/Next handler above so Task 4's stepper
-  // logic stays free of the dismissal concern entirely. Applies regardless
-  // of whether #gate-modal exists -- dismissal tracking doesn't depend on it.
+  // An auto-shown deck is already marked seen (maybeAutoShow). This covers the
+  // other route: a reader who opened it from "New here? Start here" before it
+  // ever showed itself, and finished it with "Got it", is not shown it again.
+  // Bound here, not in the Back/Next handler above, so the stepper logic stays
+  // free of the dismissal concern.
   document.addEventListener("DOMContentLoaded", function () {
     var nextBtn = document.getElementById("beginner-deck-next");
     if (nextBtn) {
