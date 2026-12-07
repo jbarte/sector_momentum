@@ -146,6 +146,44 @@ committed; the paragraph was recovered and committed on 2026-11-08. A re-run
 that day (data a day later) agreed: medians within 0.02 of the table above,
 Defense 0.61 full / 0.77 recent, same verdict.
 
+**Monthly run 2026-12-07** (scheduled task; data as of 2026-12-04, 204
+weeks for the full-history pairs):
+
+| | full window | last 26 weeks |
+|---|---|---|
+| `exact` median | 0.94 | 0.955 |
+| `close` median | 0.854 | 0.870 |
+| `partial` median | 0.555 | 0.706 |
+| Defense (ITA/DFEN) corr | 0.630 | 0.787 |
+| Defense track err | 20.5% | 23.0% |
+
+**Defense's recent window is now a dead heat between the two groups:**
+|0.787 − 0.870| = 0.083 vs |0.787 − 0.706| = 0.081. Unrounded, it is nearer
+`partial` by about 0.001, which is no real separation. By the letter it is the
+first recent reading on the `partial` side, so one of the three consecutive
+runs needed, and no relabel is recommended. Defense did not get worse (0.77
+last month, 0.79 now): both medians rose, `partial` more (0.64 → 0.71) than
+`close` (0.845 → 0.87). The full window is still nearer `partial`
+(0.224 vs 0.075).
+
+AI & Robotics reads 0.74 full and **0.85 recent, up from 0.73** (+0.12).
+Uranium & Nuclear **no longer has short history**: 204 joint weeks, up from
+72, so Yahoo has backfilled `URNU.DE` again. It reads 0.94 / 14.8% full and
+0.95 / 13.1% recent, still the highest tracking error in `exact` (the others
+are 8–12%). QUTM has 79 joint weeks and reads 0.84 / 18.9% full and
+0.82 / 23.5% recent.
+
+November's full table was not kept, so for the other pairs the >0.10 check
+uses today's data cut off at 2026-11-06. On that basis Insurance moved
+0.45 → 0.66 (+0.21), the only other move above 0.10. That cut does not exactly
+reproduce November's recorded medians (`close` 0.83 vs 0.845, `partial` 0.66
+vs 0.64). Run note: the first attempt failed to fetch `EURUSD=X`, which left
+every correlation empty; a re-run fetched it. For next month's comparison,
+recent correlations were: AgTech 0.90, AI 0.85, Biotech 0.88, Blockchain 0.89,
+Clean Energy 0.96, Cybersecurity 0.93, Data Centers 0.95, Defense 0.79,
+Food & Beverage 0.68, Gold Miners 0.98, Healthcare 0.71, Insurance 0.66,
+Lithium 0.96, Quantum 0.82, Semiconductors 0.96, Space 0.96, Uranium 0.95.
+
 ## iOS app follow-ups (jbarte/etf-momentum-ios)
 
 The board app shipped in its own repo: v1 (etf-momentum-ios#1, 2026-09-27),
