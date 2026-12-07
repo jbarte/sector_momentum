@@ -30,10 +30,7 @@ function renderHistory() {
   SMTheme.smPlot('history-chart', chart.history);
 }
 
-// One container for the active cohort's track. This used to iterate a
-// hardcoded ['US', 'EU'] against per-cohort container ids, which meant that
-// after the sector cohorts were retired it looked up backtest-chart-US/EU
-// while activeCohort was THEME — and rendered nothing at all.
+// One container, filled with the active cohort's track.
 function renderBacktest() {
   if (_rendered.backtest) return;
   _rendered.backtest = true;

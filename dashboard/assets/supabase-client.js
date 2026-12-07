@@ -1,11 +1,7 @@
 /* One shared Supabase client for the whole dashboard.
  *
- * auth.js, positions.js and alert-prefs.js each used to call
- * window.supabase.createClient(cfg.url, cfg.key) independently — three
- * clients, all pointed at the same project, all reading/writing the same
- * localStorage-persisted session. Harmless (they agree on who is signed in)
- * but Supabase logs a "Multiple GoTrueClient instances detected" warning for
- * every extra one, which is noise a reader's console doesn't need.
+ * One client rather than one per file: Supabase logs a "Multiple GoTrueClient
+ * instances detected" warning for every extra client on the same session.
  *
  * Loaded once, right after supabase.min.js and before any file that uses it.
  * Fail-open, same as every other auth-adjacent file here: if SUPABASE_CONFIG

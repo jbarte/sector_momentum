@@ -16,7 +16,7 @@
   // renderScanLeaderboard() below builds row HTML by string concatenation and
   // interpolates `sector` (the theme name) and its ticker symbol. Both come from
   // config/themes.yaml via the pipeline, never from a reader; escaped anyway
-  // against the day any row field stops being repo-controlled (2026-08-23).
+  // in case a row field ever stops being repo-controlled.
   function escapeHtml(s) {
     return String(s)
       .replace(/&/g, "&amp;")
@@ -84,10 +84,8 @@
         var sc = e.scores;
         var sector = e.key.split("|")[1];
         // The reader's ACTIVE horizon, not HORIZON_DEFAULT: the selector stays
-        // live in this view, and a
-        // reader on Long would otherwise see past scans marked top-4. Falls back
-        // to inBuyBand's own HORIZON_DEFAULT default if the page's inline script
-        // has not defined currentHorizon yet.
+        // live in this view. Falls back to inBuyBand's own default when
+        // currentHorizon is not defined (board-state.js not loaded).
         var _h = (typeof currentHorizon === "function") ? currentHorizon() : null;
         var rankClass = Rescore.inBuyBand(sc.rank, _h) ? " in-buy-band" : "";
         var arrow = "";
@@ -96,14 +94,8 @@
         else if (e.delta < 0) { arrow = "▼"; arrowClass = "down"; }
         var arrowHtml = arrow ? '<span class="arrow ' + arrowClass + '">' + arrow + "</span> " : "";
 
-        // This view shows no trend badge. It never had a real one — the Trend
-        // column held a literal "—" here through both the 6-column restructure
-        // and its predecessor. When that column was dropped and the badge moved
-        // into the theme cell, a placeholder had nowhere left to live: the other
-        // builders put a real .traj-badge beside the setup badge, and an em dash
-        // sitting in that slot would read as a trend value rather than as the
-        // absence of one. Deriving a real trajectory for a past scan stays out
-        // of scope.
+        // This view shows no trend badge: past scans carry no trajectory, and
+        // a placeholder in the badge slot would read as a trend value.
         // Static, unlike rankClass above — applyHorizonBadges() never sets it.
         var rank1Class = (sc.rank === 1) ? " rank-1" : "";
         // Ticker: `sector` here is `e.key.split("|")[1]`, the plain theme
@@ -133,11 +125,9 @@
           + "</tr>";
 
         // Band cut rows — same rule as applyBandBoundaries() (board-band.js),
-        // computed here instead of via that shared DOM pass: these rows
-        // deliberately carry no data-rank attribute (see railClass's comment
-        // above), which is exactly what that pass requires to find a row at
-        // all. group is sorted by rank ascending, so "the next row" is
-        // simply group[j + 1]; only a cut if something is actually below it.
+        // computed here because these rows carry no data-rank for that pass to
+        // find. group is sorted by rank, so the next row is group[j + 1]; only
+        // a cut if something is actually below it.
         if (typeof window.buildBandCutRowHtml === "function" && _h) {
           var nextRank = (j + 1 < group.length) ? group[j + 1].scores.rank : null;
           var isBuyCut = nextRank !== null
@@ -155,9 +145,8 @@
               [{key: 'band_buy_note', en: 'below this line: not a new buy'}]);
           }
           if (isHoldCut) {
-            // Copy kept in lockstep with applyBandBoundaries()'s own call
-            // site (board-band.js) -- see the reasoning for "HOLD BAND ENDS"
-            // over "SELL LINE" there.
+            // Same wording as applyBandBoundaries() (board-band.js), which
+            // explains "HOLD BAND ENDS".
             html += window.buildBandCutRowHtml('exit', 'HOLD BAND ENDS', [
               {key: 'band_sell_note_prefix', en: 'a holding past rank'},
               {text: String(exitRankVal)},
@@ -168,11 +157,8 @@
       }
     });
     tbody.innerHTML = html;
-    // Same reason band-cut rows needed their own call here (Stage 2): this
-    // view never calls applyHorizonBadges()/applyBandBoundaries(), so the
-    // shared renderMobileCards() call inside applyBandBoundaries() never
-    // runs for it either. Cards would silently go stale on a past scan
-    // without this.
+    // This view bypasses applyBandBoundaries(), so it rebuilds the cards
+    // itself.
     if (typeof window.renderMobileCards === "function") { window.renderMobileCards(); }
     if (typeof window.renderBuyBand === "function") { window.renderBuyBand(); }
   }

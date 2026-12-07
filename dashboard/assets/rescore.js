@@ -9,17 +9,10 @@
   // The ONE place exit_rank is computed in JS. buffer_frac is a FRACTION of
   // the scored universe (see src/horizons.py::Horizon.exit_rank), so the same
   // preset yields a different exit_rank as the universe grows or shrinks —
-  // resolved fresh from `universeSize` on every call, never cached. Every
-  // function below that used to inline `h.top_n + h.buffer` now calls this
-  // instead: four independent copies (this file's setupForRank/selectBook,
-  // the board's applyBandBoundaries/renderHorizonStats, and
-  // scan-history.js) collapsing into one.
+  // resolved fresh from `universeSize` on every call, never cached.
   //
-  // Math.round(), not a ported round_half_up: JS's Math.round() already
-  // rounds .5 up for non-negative inputs, which is all this ever receives
-  // (buffer_frac >= 0, universeSize >= 0) — see src/horizons.py's
-  // _round_half_up docstring for why Python needed its own helper and JS
-  // does not.
+  // Math.round() already rounds .5 up for the non-negative inputs this gets,
+  // so it matches src/horizons.py's _round_half_up.
   function exitRank(horizon, universeSize) {
     if (!horizon) { return null; }
     return horizon.top_n + Math.round(horizon.buffer_frac * universeSize);
@@ -38,16 +31,10 @@
     return null;
   }
 
-  // Is this rank inside the buy band? Drives the highlighted rank badge.
-  //
-  // This was a literal `rank <= 3` in FOUR places — the server bake, the
-  // sentiment rescore, a since-removed signed-in rebuild and the scan-history
-  // rebuild —
-  // none of which knew about the horizon. `medium` holds 4, so three highlighted
-  // badges sat above a buy-band cut line drawn after the fourth row, and `long`
-  // (top 5) widened the disagreement to two rows. Same band rule as
-  // setupForRank's entry arm, without the holdings and buyability logic that
-  // badgeFor layers on: this is "where does it sit", not "what should you do".
+  // Is this rank inside the buy band? Drives the highlighted rank badge, so it
+  // must follow the active horizon's top_n like the cut line does. Same rule
+  // as setupForRank's entry arm, without badgeFor's holdings and buyability:
+  // "where does it sit", not "what should you do".
   function inBuyBand(rank, horizon) {
     var h = horizon || (typeof window !== "undefined" && window.HORIZON_DEFAULT) || null;
     if (!h || rank == null || isNaN(rank)) { return false; }
@@ -85,20 +72,16 @@
   //   "loading"  signed in, request in flight -> nothing, rather than flashing
   //              "Enter" on a theme the reader actually holds
   //   "unknown"  no session, or the holdings read failed -> the plain band,
-  //              which is what the page did before holdings existed and what
-  //              the server bakes. Showing a
-  //              possibly-irrelevant Exit beats hiding a real one.
+  //              which is what the server bakes. Showing a possibly-irrelevant
+  //              Exit beats hiding a real one.
   //
-  // Without the "unknown" arm the action-aware rule deletes every Exit badge
-  // whenever holdings are unavailable — nothing is held, so nothing can be
-  // exited — including for signed-out visitors, where it would strip badges
-  // the server had just rendered.
+  // Without the "unknown" arm the action-aware rule would delete every Exit
+  // badge whenever holdings are unavailable (nothing held, nothing to exit).
   // `unbuyable` suppresses ONLY the Enter prompt. A theme with no route to
   // purchase can still be marked as held (the reader may own the exposure some
   // other way), and Hold/Exit on a position they say they have is still true
   // and still actionable. What would be false is telling them to buy something
-  // they cannot buy — the same "badge names an action you cannot take" problem
-  // that Enter-on-a-holding was.
+  // they cannot buy.
   function badgeFor(rank, horizon, state, isHeld, unbuyable, universeSize) {
     if (state === "loading") { return null; }
     var kind = (state === "ready")
@@ -113,9 +96,7 @@
   // Everything above this point answers "where does this row sit?" -- a
   // property of one row. This answers "what does the strategy actually do?",
   // which is a property of the whole book and needs to know how many slots are
-  // free. The dashboard never had this, which is why a board with four healthy
-  // holdings still rendered a green Enter badge: the badge was right about the
-  // band and silent about the fact that nothing could be bought.
+  // free (an Enter badge means nothing when no slot is free).
   //
   // Kept in lockstep with the Python original by tests/test_select_book_parity.py
   // (Node), the same arrangement badgeFor already has.
@@ -197,9 +178,7 @@
 
   // The review panel's "Book: n / target" line. It states what the reader HOLDS
   // now (`heldKeys`: the held themes on the board), never the book after the
-  // review's planned buys: that printed "Book: 4 / 4 — refills at the next
-  // review" for a reader holding 1, and promised a refill for a slot an
-  // unbuyable theme keeps empty. Free slots are target - held (what is empty
+  // review's planned buys. Free slots are target - held (what is empty
   // TODAY); a held theme that has fallen below the exit line is still held until
   // the review sells it. `book` is selectBook()'s result; only overHeld and
   // blocked are read. Pure, so tests/test_book_line.py pins every case and the
@@ -320,12 +299,9 @@
   }
 
   // Whether a preset's Enter/Exit badges should render as actionable now or
-  // muted (informational only, nothing new since the last review) — the fix
-  // for "the daily-signal mismatch": badges used to recompute every scan
-  // regardless of the preset's intended review cadence, so a reader checking
-  // more often than that cadence saw far more churn than the preset was
-  // tuned for. See BACKLOG.md "Badges don't say whether today is an
-  // actionable day".
+  // muted (nothing new since the last review). The board is scored every scan,
+  // but a preset is only meant to be acted on at its review cadence; muting
+  // keeps a daily reader from trading on churn the preset was not tuned for.
   //
   // reviewDates: the server-baked forward calendar for one preset (ISO date
   // strings, from src.horizons.review_dates via build.py's horizons_json).
@@ -337,10 +313,8 @@
   // due:false ("muted") is the ordinary, expected state on most days of the
   // month — not a failure mode. due:true ("actionable") only on/after a
   // review date that has not yet been acknowledged. Missing/malformed input
-  // is the one case that fails toward due:true: it falls back to the
-  // pre-existing always-on behaviour rather than a new, silently-muted one —
-  // a board stuck permanently quiet is a worse failure than one that never
-  // mutes.
+  // is the one case that fails toward due:true: a board stuck permanently
+  // quiet is a worse failure than one that never mutes.
   function reviewStatus(reviewDates, todayISO, ackISO) {
     if (!reviewDates || !reviewDates.length || !todayISO) {
       return { due: true, dueDate: null, nextDate: null };
